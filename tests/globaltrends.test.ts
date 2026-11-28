@@ -158,3 +158,26 @@ describe('global trends: every two weeks', () => {
     expect(jp.now['apps-free']!.find((x) => x.id === 'a')!.trend).toBe(3); // 5 -> 2: climbed 3 places since Dec 1
   });
 });
+
+describe('global trends: charts', () => {
+  it('reads app categories from Apple lookup, apps only', async () => {
+    const { itunesGenres } = await import('../shared/globaltrends');
+    expect(itunesGenres({ results: [{ wrapperType: 'software', trackId: 1, primaryGenreName: 'Productivity' }, { wrapperType: 'collection', collectionId: 2, primaryGenreName: 'Sertanejo' }] })).toEqual({ 'apple:1': 'Productivity' });
+  });
+  it('compiles map numbers, category mix by region and startup money by week', async () => {
+    const { summarize } = await import('../shared/globaltrends');
+    const n = (db: ReturnType<typeof emptyDb>, date: string, rows: [string, string, number][]) => mergeNight(db, rows.map(([id, where, rank]) => ({ src: 'apps-free' as const, where, id, name: id, rank })), date);
+    let db = n(emptyDb(), '2026-12-01', [['apple:1', 'jp', 1], ['apple:1', 'us', 2], ['apple:2', 'jp', 2], ['apple:3', 'fr', 1]]);
+    db.items['apple:1'].genre = 'Productivity'; db.items['apple:2'].genre = 'Games'; db.items['apple:3'].genre = 'Games';
+    db = addRaises(db, [{ adsh: 'a', cik: '1', name: 'Acme Robotics Inc.', industry: 'Other Technology', state: 'CA', offering: 5e6, sold: 3e6, yearInc: '2026', date: '2026-12-02', fund: false },
+      { adsh: 'b', cik: '2', name: 'Big Fund LP', industry: 'Pooled Investment Fund', state: 'NY', offering: 9e7, sold: 9e7, yearInc: '', date: '2026-12-02', fund: true }]);
+    const c = summarize(db).charts;
+    expect(c.map.find((x) => x.cc === 'jp')).toMatchObject({ local: 1 }); // apple:2 is only on Japan's chart
+    const asia = c.mix.regions.find((r) => r.region === 'East & Southeast Asia')!;
+    expect(asia).toMatchObject({ total: 2, n: { Productivity: 1, Games: 1 } });
+    expect(c.mix.coverage).toBe(100);
+    expect(c.money.weeks).toEqual([{ week: '2026-11-30', v: { 'Other Technology': 3e6 } }]); // the fund is left out
+    expect(c.timelines.items[0]).toMatchObject({ id: 'apple:1', pts: [2] });
+    expect(c.timelines.of).toEqual([3]); // jp, us, fr were collected
+  });
+});
