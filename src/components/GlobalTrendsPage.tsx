@@ -5,11 +5,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES, REGIONS, SRC_LABEL, placeName, type CountrySum, type Row, type Src, type TrendSummary } from '../../shared/globaltrends';
 import { usePersisted } from '../lib/store';
+import { GlobalTrendsCharts } from './GlobalTrendsCharts';
 import { getDeskJson } from './PatentsSection';
 import { Fresh, Seg } from './common';
 
 type Resp = TrendSummary & { error?: string; errors?: string[]; source?: string };
-type Tab = 'spread' | 'countries' | 'startups' | 'bans' | 'world' | 'wiki';
+type Tab = 'charts' | 'spread' | 'countries' | 'startups' | 'bans' | 'world' | 'wiki';
 const money = (v: number | null | undefined) => (v == null ? '—' : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${v}`);
 const edgar = (r: { cik: string; adsh: string }) => `https://www.sec.gov/Archives/edgar/data/${r.cik}/${r.adsh.replace(/-/g, '')}/`;
 const flag = (cc: string) => (cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐');
@@ -96,11 +97,13 @@ export default function GlobalTrendsPage() {
           {!d && <p className="small muted">Reading the trends database…</p>}
           {d?.error && <p className="small down">{d.error === 'not-run-yet' ? 'The collector has not run yet.' : d.error}</p>}
           {d && !d.error && <>
-            <Seg value={tab} onChange={setTab} options={[{ id: 'spread', label: 'Spreading' }, { id: 'countries', label: 'Countries' }, { id: 'startups', label: 'Startups' }, { id: 'bans', label: 'Bans & recalls' }, { id: 'world', label: 'Worldwide' }, { id: 'wiki', label: 'What people read' }]} />
+            <Seg value={tab} onChange={setTab} options={[{ id: 'charts', label: 'Charts' }, { id: 'spread', label: 'Spreading' }, { id: 'countries', label: 'Countries' }, { id: 'startups', label: 'Startups' }, { id: 'bans', label: 'Bans & recalls' }, { id: 'world', label: 'Worldwide' }, { id: 'wiki', label: 'What people read' }]} />
             {d.warmingUp && <p className="note small">First collection: "Spreading" and "new" start after the next one (1st or 15th of the month).</p>}
           </>}
         </div>
       </section>
+
+      {d && !d.error && tab === 'charts' && d.charts && <GlobalTrendsCharts charts={d.charts} warm={d.warmingUp} onPick={(x) => { setTab('countries'); pickCc(x); }} />}
 
       {d && !d.error && tab === 'spread' && <>
         <section className="panel">

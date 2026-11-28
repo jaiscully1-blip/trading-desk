@@ -143,7 +143,7 @@ export function formdDoc(xml: string, meta: { adsh: string; cik: string; date: s
 // ---------- the database: one record per thing ----------
 /** r = the last 14 nightly ranks (enough for the week-on-week change; keeps the file small with 160+ countries) */
 export interface Seen { first: string; last: string; days: number; best: number; r: [string, number][] }
-export interface Rec { src: Src; id: string; name: string; by?: string; url?: string; note?: string; seen: Record<string, Seen> }
+export interface Rec { src: Src; id: string; name: string; by?: string; url?: string; note?: string; genre?: string; seen: Record<string, Seen> }
 export interface News { id: string; cc: string; title: string; url: string; source: string; date: string; kind: 'ban' | 'recall' }
 export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[] }
 export const emptyDb = (): TrendDb => ({ v: 1, updated: '', nights: [], items: {}, raises: [], errors: [] });
@@ -207,7 +207,7 @@ export function spreading(db: TrendDb, minPlaces = 2): Spread[] {
 export interface Row { id: string; src: Src; name: string; by?: string; url?: string; note?: string; rank: number; first: string; days: number; best: number; trend: number | null }
 export interface CountrySum { cc: string; name: string; stack: number; region: string; now: Partial<Record<Src, Row[]>>; fresh: Row[]; heat: number; heatBy: Partial<Record<Src, number>> }
 export interface Wide { id: string; src: Src; name: string; by?: string; url?: string; places: { cc: string; rank: number }[] }
-export interface TrendSummary { wideMin: number; updated: string; nights: number; warmingUp: boolean; spreading: (Spread & { originName: string })[]; startups: StartupRadar; bans: { cc: string; name: string; items: News[] }[]; recalls: News[]; wide: Wide[]; local: (Row & { cc: string })[]; countries: CountrySum[]; world: Partial<Record<Src, Row[]>>; wiki: { lang: string; rows: Row[] }[] }
+export interface TrendSummary { charts: Charts; wideMin: number; updated: string; nights: number; warmingUp: boolean; spreading: (Spread & { originName: string })[]; startups: StartupRadar; bans: { cc: string; name: string; items: News[] }[]; recalls: News[]; wide: Wide[]; local: (Row & { cc: string })[]; countries: CountrySum[]; world: Partial<Record<Src, Row[]>>; wiki: { lang: string; rows: Row[] }[] }
 
 const NAME: Record<string, string> = Object.fromEntries(COUNTRIES.map((c) => [c.cc, c.name]));
 export const placeName = (w: string) => NAME[w] ?? (w.startsWith('wiki:') ? `Wikipedia (${w.slice(5)})` : w === 'world' ? 'Worldwide' : w);
@@ -260,7 +260,7 @@ export function summarize(db: TrendDb, perList = 10, lists: (cc: string) => bool
   local.sort((a, b) => a.rank - b.rank || a.cc.localeCompare(b.cc));
   const recentNews = (db.news ?? []).filter((n) => n.date >= new Date(Date.parse(`${updated}T00:00:00Z`) - 14 * 86400_000).toISOString().slice(0, 10));
   const bans = BAN_FEEDS.map((f) => ({ cc: f.cc, name: NAME[f.cc] ?? f.cc, items: recentNews.filter((n) => n.kind === 'ban' && n.cc === f.cc).slice(0, 15) }));
-  return { wideMin: WIDE, updated, nights: db.nights.length, warmingUp, startups: startupRadar(db.raises, updated), bans, recalls: recentNews.filter((n) => n.kind === 'recall').slice(0, 30), wide: wide.slice(0, 40), local: local.slice(0, 120), spreading: spreading(db).slice(0, 80).map((s) => ({ ...s, originName: placeName(s.origin) })), countries, world, wiki };
+  return { charts: chartsData(db, countries), wideMin: WIDE, updated, nights: db.nights.length, warmingUp, startups: startupRadar(db.raises, updated), bans, recalls: recentNews.filter((n) => n.kind === 'recall').slice(0, 30), wide: wide.slice(0, 40), local: local.slice(0, 120), spreading: spreading(db).slice(0, 80).map((s) => ({ ...s, originName: placeName(s.origin) })), countries, world, wiki };
 }
 
 
@@ -384,3 +384,76 @@ const R: Record<Region, string> = {
 };
 const REGION_OF: Record<string, Region> = Object.fromEntries(Object.entries(R).flatMap(([reg, ccs]) => ccs.split(' ').map((cc) => [cc, reg as Region])));
 export const regionOf = (cc: string): Region | 'Other' => REGION_OF[cc] ?? 'Other';
+
+
+// ---------- app categories (Apple lookup) ----------
+/** Apple's lookup API answer -> app id ("apple:<n>") -> its main category. Only apps (lookup also returns music etc.). */
+export function itunesGenres(j: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of (j?.results ?? []) as any[]) if (r?.wrapperType === 'software' && r.trackId && r.primaryGenreName) out[`apple:${r.trackId}`] = String(r.primaryGenreName);
+  return out;
+}
+
+// ---------- the Charts tab ----------
+export interface Charts {
+  /** per country: new since the last collection, things on its charts only, ban headlines (for the world map) */
+  map: { cc: string; name: string; region: string; fresh: number; local: number; bans: number }[];
+  /** per region: share of each app category among the top free apps (top 7 categories, then "Other") */
+  mix: { cats: string[]; regions: { region: string; total: number; n: Record<string, number> }[]; coverage: number };
+  /** Form D money sold by US companies, per week, top industries (then "Other") */
+  money: { industries: string[]; weeks: { week: string; v: Record<string, number> }[] };
+  /** how many countries' charts the most widespread things were on, collection by collection */
+  /** pts = countries it charted in; of = countries collected that time (more were added in stacks), so the share is fair */
+  timelines: { nights: string[]; of: number[]; items: { id: string; name: string; src: Src; pts: number[] }[] };
+}
+
+export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
+  const recs = Object.values(db.items), updated = db.updated;
+  const local = new Map<string, number>(), bans = new Map<string, number>();
+  for (const r of recs) {
+    if (r.src !== 'apps-free' && r.src !== 'apps-paid' && r.src !== 'music' && r.src !== 'steam') continue;
+    const now = Object.entries(r.seen).filter(([w, s]) => NAME[w] && s.last === updated);
+    if (now.length === 1) local.set(now[0][0], (local.get(now[0][0]) ?? 0) + 1);
+  }
+  for (const n of db.news ?? []) if (n.kind === 'ban') bans.set(n.cc, (bans.get(n.cc) ?? 0) + 1);
+  const map = countries.map((c) => ({ cc: c.cc, name: c.name, region: c.region, fresh: c.heat, local: local.get(c.cc) ?? 0, bans: bans.get(c.cc) ?? 0 }));
+
+  // category mix: top free apps on tonight's charts, counted once per country they chart in
+  const per = new Map<string, Map<string, number>>(), all = new Map<string, number>();
+  let withG = 0, apps = 0;
+  for (const r of recs) {
+    if (r.src !== 'apps-free') continue;
+    for (const [w, s] of Object.entries(r.seen)) {
+      if (!NAME[w] || s.last !== updated) continue;
+      apps++; if (!r.genre) continue; withG++;
+      const reg = regionOf(w); const m = per.get(reg) ?? new Map(); m.set(r.genre, (m.get(r.genre) ?? 0) + 1); per.set(reg, m);
+      all.set(r.genre, (all.get(r.genre) ?? 0) + 1);
+    }
+  }
+  const cats = [...all.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7).map(([g]) => g);
+  const mixRegions = REGIONS.map((region) => {
+    const m = per.get(region) ?? new Map<string, number>(); const n: Record<string, number> = {}; let total = 0;
+    for (const [g, v] of m) { total += v; const k = cats.includes(g) ? g : 'Other'; n[k] = (n[k] ?? 0) + v; }
+    return { region, total, n };
+  }).filter((x) => x.total > 0);
+
+  // startup money by week (Monday), operating companies only
+  const cos = db.raises.filter((r) => !r.fund && !VEHICLE.test(r.name) && r.date);
+  const byInd = new Map<string, number>();
+  for (const r of cos) byInd.set(r.industry || 'Not stated', (byInd.get(r.industry || 'Not stated') ?? 0) + (r.sold ?? 0));
+  const inds = [...byInd.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => k);
+  const wk = (d: string) => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+  const weeks = new Map<string, Record<string, number>>();
+  for (const r of cos) { const w = wk(r.date), k = inds.includes(r.industry || 'Not stated') ? (r.industry || 'Not stated') : 'Other'; const v = weeks.get(w) ?? {}; v[k] = (v[k] ?? 0) + (r.sold ?? 0); weeks.set(w, v); }
+
+  // timelines: the most widespread chart entries, countries per collection
+  const nights = db.nights.slice(-12);
+  const of = nights.map((n) => { const p = new Set<string>(); for (const r of recs) for (const [w, s] of Object.entries(r.seen)) if (NAME[w] && s.r.some(([d]) => d === n)) p.add(w); return p.size; });
+  const tl = recs.filter((r) => r.src !== 'wiki' && Object.keys(r.seen).some((w) => NAME[w]))
+    .map((r) => ({ r, pts: nights.map((n) => Object.entries(r.seen).filter(([w, s]) => NAME[w] && s.r.some(([d]) => d === n)).length) }))
+    .sort((a, b) => b.pts[b.pts.length - 1] - a.pts[a.pts.length - 1] || a.r.name.localeCompare(b.r.name)).slice(0, 8)
+    .map(({ r, pts }) => ({ id: r.id, name: r.name, src: r.src, pts }));
+  return { map, mix: { cats: [...cats, ...(mixRegions.some((x) => x.n.Other) ? ['Other'] : [])], regions: mixRegions, coverage: apps ? Math.round((withG / apps) * 100) : 0 },
+    money: { industries: [...inds, ...(cos.some((r) => !inds.includes(r.industry || 'Not stated')) ? ['Other'] : [])], weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, v })) },
+    timelines: { nights, of, items: tl } };
+}

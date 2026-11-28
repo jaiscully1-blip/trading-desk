@@ -4,6 +4,7 @@
 //   SEC_USER_AGENT="your-app contact@example.com" npx --yes tsx@4.19.2 scripts/trends-build.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpsc, fda } from '../shared/wmon';
+import { itunesGenres } from '../shared/globaltrends';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -89,6 +90,27 @@ try { news.push(...asNews(fda(await get('https://api.fda.gov/food/enforcement.js
 
 let db = mergeNight(prev, items, today);
 db = addNews(db, news, today);
+
+// app categories (for the Charts tab's category mix): Apple's lookup, 150 apps a call, for apps that have none yet; apps
+// missing from the US store are looked up again in a country where they chart. Paced: Apple allows ~20 calls a minute.
+{
+  const need = Object.values(db.items).filter((r) => (r.src === 'apps-free' || r.src === 'apps-paid') && !r.genre);
+  const ids = (rs: typeof need) => rs.map((r) => r.id.replace('apple:', ''));
+  let calls = 0;
+  const lookup = async (rs: typeof need, cc?: string) => {
+    for (let i = 0; i < rs.length && calls < 80; i += 150) {
+      calls++;
+      try { const g = itunesGenres(await get(`https://itunes.apple.com/lookup?id=${ids(rs.slice(i, i + 150)).join(',')}${cc ? `&country=${cc}` : ''}`)); for (const r of rs.slice(i, i + 150)) if (g[r.id]) r.genre = g[r.id]; }
+      catch (e) { errors.push(`app categories${cc ? ` ${cc}` : ''}: ${(e as Error).message}`); }
+      await sleep(3200);
+    }
+  };
+  await lookup(need);
+  const left = need.filter((r) => !r.genre), byCc = new Map<string, typeof need>();
+  for (const r of left) { const cc = Object.keys(r.seen)[0]; byCc.set(cc, [...(byCc.get(cc) ?? []), r]); }
+  for (const [cc, rs] of [...byCc.entries()].sort((a, b) => b[1].length - a[1].length)) await lookup(rs, cc);
+  console.log(`app categories: ${need.filter((r) => r.genre).length} of ${need.length} found (${calls} lookups)`);
+}
 db = addRaises(db, raises);
 db = prune(db, today);
 // Wikipedia's lists churn every day: keep those records 30 days, not 120, so the file stays small
