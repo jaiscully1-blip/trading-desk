@@ -3972,3 +3972,19 @@ img, a, svg { -webkit-user-drag: none; }
 .gtc-l.c1 { stroke: var(--gc1); } .gtc-l.c2 { stroke: var(--gc2); } .gtc-l.c3 { stroke: var(--gc3); } .gtc-l.c4 { stroke: var(--gc4); } .gtc-l.c5 { stroke: var(--gc5); } .gtc-l.c6 { stroke: var(--gc6); } .gtc-l.c7 { stroke: var(--gc7); }
 .gtc-dl { font-size: 11px; fill: var(--text); }
 .gtc-ax { font-size: 10.5px; fill: var(--muted); }
+
+/* Odds page: Kalshi and Polymarket boards */
+.ob-bar-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ob-search { flex: 1 1 240px; max-width: 360px; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 999px; padding: 5px 12px; color: var(--text); }
+.ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.ob-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel-2); min-width: 0; }
+.ob-h { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; font-weight: 600; font-size: 13px; }
+.ob-src.k { color: var(--gc1, #3987e5); } .ob-src.p { color: var(--gc7, #9085e9); }
+.ob-sum { margin: 4px 0 6px; }
+.ob-rungs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.ob-rungs li { display: grid; grid-template-columns: minmax(0, 46%) 1fr 44px; gap: 8px; align-items: center; }
+.ob-rungs li.top .ob-lab { color: var(--text); font-weight: 600; }
+.ob-lab { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ob-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.ob-bar i { display: block; height: 100%; background: var(--gc1, #3987e5); border-radius: 0 4px 4px 0; }
+.ob-p { text-align: right; }

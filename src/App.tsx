@@ -91,6 +91,7 @@ const CalmMode = lazy(() => import('./components/CalmMode'));
 const AiPage = lazy(() => import('./components/AiPage'));
 const PatentsPage = lazy(() => import('./components/PatentsPage'));
 const GlobalTrendsPage = lazy(() => import('./components/GlobalTrendsPage'));
+const OddsPage = lazy(() => import('./components/OddsPage'));
 const AgenciesPage = lazy(() => import('./components/AgenciesPage'));
 const DataStatus = lazy(() => import('./components/DataStatus'));
 const RiverScene = lazy(() => import('./components/RiverScene'));
@@ -276,7 +277,7 @@ export default function App() {
   const [calView, setCalView] = usePersisted<CalView>('calView', 'list');
   const [insView, setInsView] = usePersisted<'insiders' | 'funds'>('insView', 'insiders');
   // merged pages: Econ odds is a Calendars view, 13F Tracker an Insiders view (old links and shortcuts still work)
-  useEffect(() => { if (page === 'odds') { setCalView('odds'); setPage('calendar'); } else if (page === 'smart') { setInsView('funds'); setPage('insiders'); } }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (page === 'smart') { setInsView('funds'); setPage('insiders'); } }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
   const [syncOpen, setSyncOpen] = useState(false);
   const [watchOnly, setWatchOnly] = usePersisted('tickerWatchOnly', false);
   const [orMin, setOrMin] = usePersisted<OrMinutes>('orMinutes', 15);
@@ -841,7 +842,7 @@ export default function App() {
     { id: 'unmute', label: 'Unmute notifications', hint: '', run: () => { setMute(null); } },
     { id: 'calm', label: 'Calm mode: hide everything except the 9:30 and 4:00 price checks', hint: '', run: () => setCalm(true) },
     { id: 'smart', label: '13F Tracker: big investors, ARK, politicians', hint: 'I', run: () => setPage('smart') },
-    { id: 'odds', label: 'Economic odds (Fed, recession, CPI)', hint: 'Y', run: () => setPage('odds') },
+    { id: 'odds', label: 'Odds: Kalshi and Polymarket in one place (S&P 500 and stock price ranges, crypto, oil, FX, Fed, earnings, economy)', hint: 'Y', run: () => setPage('odds') },
     { id: 'status', label: 'Data status: which sources are working or limited', hint: '⇧B', run: () => setPage('status') },
     { id: 'mtf', label: 'Multi-timeframe: 4 linked charts (3m, 15m, 1h, daily)', hint: '⇧M', run: () => setPage('mtf') },
     { id: 'credit', label: 'Credit market: spreads, yield curve, stress, bond ETFs, both sides', hint: '', run: () => setPage('credit') },
@@ -1068,6 +1069,8 @@ export default function App() {
     body = <Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><QuantLabPage sel={sel} /></Suspense>;
   } else if (page === 'agencies') {
     body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><AgenciesPage /></Suspense></div>;
+  } else if (page === 'odds') {
+    body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><OddsPage mode={dataMode} /></Suspense></div>;
   } else if (page === 'trends') {
     body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><GlobalTrendsPage /></Suspense></div>;
   } else if (page === 'patents') {
