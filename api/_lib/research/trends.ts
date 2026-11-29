@@ -1,6 +1,7 @@
 // GET /api/research?fn=trends -> the Global trends page: spreading trends, each country's charts and what is new there this
 // week, worldwide lists (AI models, GitHub, launches) and Wikipedia's most-read pages, from published/trends.json (built
 // nightly by .github/workflows/trends.yml). Research, not advice.
+import { edelmanTrust } from '../../../shared/edelman.js';
 import { COUNTRIES, MARKET, summarize, yahooQuote, type Quote, type TrendDb } from '../../../shared/globaltrends.js';
 import { YH_HEADERS } from '../yahoo.js';
 import { cached, getJson, json } from '../core.js';
@@ -32,7 +33,7 @@ export async function trends(req: Request): Promise<Response> {
       const [index, fx] = await Promise.all([mk?.index ? q(mk.index[0], mk.index[1]) : null, mk && mk.ccy !== 'USD' ? q(`${mk.ccy}=X`, `US dollar in ${mk.ccy}`) : null]);
       return { index, fx, ccy: mk?.ccy ?? null };
     });
-    return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, mood: f.mood?.[cc] ?? null, market, updated: f.updated }, { sMaxAge: 900 });
+    return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, mood: f.mood?.[cc] ?? null, edelman: edelmanTrust(cc), market, updated: f.updated }, { sMaxAge: 900 });
   }
   const { val } = await cached(`trends:sum:${f.built ?? f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, () => false));
   const lite = { ...val, bans: [], recalls: [] }; // loaded with the Bans tab

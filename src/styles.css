@@ -4006,3 +4006,4 @@ img, a, svg { -webkit-user-drag: none; }
 .gtc-mb i.pos { border-radius: 0 4px 4px 0; } .gtc-mb i.neg { border-radius: 4px 0 0 4px; }
 .gtc-tb { background: var(--line); border-radius: 0 4px 4px 0; }
 .gtr-poll li { grid-template-columns: minmax(70px, 160px) 1fr 48px; }
+.gtc-sub { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }

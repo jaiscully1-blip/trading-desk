@@ -2,6 +2,7 @@
 // app charts, Wikipedia's most-read pages, Steam, Spotify charts via Kworb, Hugging Face, GitHub, SEC Form D, Product Hunt).
 // A nightly job turns each night's lists into one record per thing (first and last seen per country, best rank, last 30
 // ranks), so a trend that starts in one country can be seen reaching others. Pure + tested. Research, not advice.
+import { EDELMAN_EDITION, EDELMAN_GOV } from './edelman.js';
 
 /** stack = the order countries were added in (1 = the first 15; 2 = the next biggest markets and startup hubs; ...). */
 export interface Country { cc: string; name: string; wiki: string; spotify: boolean; steam: boolean; stack?: number }
@@ -415,6 +416,8 @@ export interface Charts {
   mood: { cc: string; name: string; v: number; period: string }[];
   /** trust in the national government, % (OECD via Our World in Data, latest year) */
   trust: { cc: string; name: string; v: number; year: number }[];
+  /** Edelman trust in government (a different survey), for countries the OECD data does not cover */
+  trustOther: { cc: string; name: string; v: number; year: number }[];
 }
 
 // countries with mood data but no trend charts of their own (e.g. Croatia): the standard English name
@@ -469,6 +472,7 @@ export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
     money: { industries: [...inds, ...(cos.some((r) => !inds.includes(r.industry || 'Not stated')) ? ['Other'] : [])], weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, v })) },
     timelines: { nights, of, items: tl },
     mood: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.cci ? [{ cc, name: ccName(cc), v: m.cci.v, period: m.cci.period }] : [])).sort((a, b) => b.v - a.v),
+    trustOther: Object.entries(EDELMAN_GOV).filter(([cc]) => !db.mood?.[cc]?.trust).map(([cc, v]) => ({ cc, name: ccName(cc), v, year: EDELMAN_EDITION.year })).sort((a, b) => b.v - a.v),
     trust: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.trust ? [{ cc, name: ccName(cc), v: m.trust.v, year: m.trust.year }] : [])).sort((a, b) => b.v - a.v) };
 }
 
