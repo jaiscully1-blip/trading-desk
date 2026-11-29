@@ -129,8 +129,11 @@ db = addNews(db, news, today);
 {
   const mood: Record<string, Mood> = JSON.parse(JSON.stringify(db.mood ?? {}));
   const put = (cc: string, k: keyof Mood, v: any) => { mood[cc] = { ...(mood[cc] ?? {}), [k]: v }; };
-  try { for (const [cc, v] of Object.entries(parseOecdCci(await get('https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/.M.CCICP.IX._Z.AA.IX._Z.H?startPeriod=' + new Date(Date.now() - 200 * 86400_000).toISOString().slice(0, 7) + '&dimensionAtObservation=AllDimensions&format=csvfilewithlabels', 'text')))) put(cc, 'cci', v); }
-  catch (e) { errors.push(`consumer confidence OECD: ${(e as Error).message}`); }
+  // OECD limits requests per address and GitHub runners share addresses: up to 4 tries a minute apart
+  for (let i = 0; i < 4; i++) {
+    try { for (const [cc, v] of Object.entries(parseOecdCci(await get('https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/.M.CCICP.IX._Z.AA.IX._Z.H?startPeriod=' + new Date(Date.now() - 200 * 86400_000).toISOString().slice(0, 7) + '&dimensionAtObservation=AllDimensions&format=csvfilewithlabels', 'text')))) put(cc, 'cci', v); break; }
+    catch (e) { if (i === 3) errors.push(`consumer confidence OECD: ${(e as Error).message}`); else { console.log(`OECD: ${(e as Error).message}, waiting a minute`); await sleep(60_000); } }
+  }
   try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
   catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }
   for (const [cc, page] of Object.entries(POLL_PAGES)) {

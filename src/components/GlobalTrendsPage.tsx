@@ -98,7 +98,7 @@ function MoodBox({ m }: { m: Mood | null }) {
           {m!.cci && <span className="small"><span className="muted">Consumer confidence</span> <b className={`num ${m!.cci.v >= 100 ? 'up' : 'down'}`}>{m!.cci.v.toFixed(1)}</b> <span className="muted">{m!.cci.period} · OECD, 100 = normal</span></span>}
           {m!.euCci && <span className="small"><span className="muted">EU survey</span> <b className={`num ${m!.euCci.v >= 0 ? 'up' : 'down'}`}>{m!.euCci.v > 0 ? '+' : ''}{m!.euCci.v.toFixed(1)}</b> <span className="muted">{m!.euCci.period} · Eurostat, 0 = neutral</span></span>}
         </div>}
-        {poll && <div className="gtr-poll"><span className="small muted">Party polls, average of {poll.polls} (latest {poll.date})</span>
+        {poll && <div className="gtr-poll"><span className="small muted">Voting intention polls, average of {poll.polls} (latest {poll.date})</span>
           <ul>{poll.parties.slice(0, 6).map((p) => <li key={p.name}><span className="small gtr-pn">{p.name}</span><span className="ob-bar"><i style={{ width: `${Math.min(100, p.pct * 2)}%` }} /></span><span className="small num">{p.pct.toFixed(1)}%</span></li>)}</ul>
           <a className="small" href={`https://en.wikipedia.org/wiki/${encodeURIComponent(poll.page.replace(/ /g, '_'))}`} target="_blank" rel="noreferrer noopener">Source: Wikipedia</a></div>}
         {m!.approval?.map((a) => <p key={a.leader} className="small"><span className="muted">{a.leader} approval</span> <b className="num">{a.pct}</b> <span className="muted">· what traders expect on <a href={a.url} target="_blank" rel="noreferrer noopener">Kalshi</a> odds</span></p>)}

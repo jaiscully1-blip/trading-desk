@@ -38,7 +38,8 @@ export function parseEurostatCci(j: any): Record<string, Cci> {
 export const POLL_PAGES: Record<string, string> = {
   gb: 'Opinion polling for the next United Kingdom general election', de: 'Opinion polling for the next German federal election',
   ca: 'Opinion polling for the next Canadian federal election', au: 'Opinion polling for the next Australian federal election',
-  fr: 'Opinion polling for the next French legislative election', es: 'Opinion polling for the next Spanish general election',
+  // France: no 'next legislative' page, and the presidential page's only clean table is one hypothetical June matchup: left out
+  es: 'Opinion polling for the next Spanish general election',
   it: 'Opinion polling for the next Italian general election', nl: 'Opinion polling for the next Dutch general election',
   se: 'Opinion polling for the next Swedish general election', pl: 'Opinion polling for the next Polish parliamentary election',
   nz: 'Opinion polling for the next New Zealand general election', at: 'Opinion polling for the next Austrian legislative election',
@@ -104,6 +105,8 @@ const arr = (v: unknown): string[] => { if (Array.isArray(v)) return v.map(Strin
 /** A Polymarket election event -> its leading outcome and odds. */
 export function electionOf(e: any): Election | null {
   const ms = ((e?.markets ?? []) as any[]).filter((m) => !m.closed);
+  // several outcomes that can all be true ("who will be on the ballot?") are not one race: left out
+  if (ms.length > 1) { const sum = ms.reduce((a, m) => { const n = arr(m.outcomes), p = arr(m.outcomePrices).map(Number), y = n.findIndex((x) => /^yes$/i.test(x)); return a + (p[y >= 0 ? y : 0] || 0); }, 0); if (sum > 1.3) return null; }
   const best = ms.map((m) => { const n = arr(m.outcomes), p = arr(m.outcomePrices).map(Number), yes = n.findIndex((x) => /^yes$/i.test(x)); return { name: String(m.groupItemTitle || n[0] || ''), p: p[yes >= 0 ? yes : 0] }; }).filter((x) => x.name && Number.isFinite(x.p)).sort((a, b) => b.p - a.p)[0];
   return best ? { title: String(e.title ?? ''), url: `https://polymarket.com/event/${e.slug}`, leader: best.name, p: best.p, vol: Number(e.volume24hr) || 0 } : null;
 }
