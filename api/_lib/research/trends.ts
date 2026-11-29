@@ -32,7 +32,7 @@ export async function trends(req: Request): Promise<Response> {
       const [index, fx] = await Promise.all([mk?.index ? q(mk.index[0], mk.index[1]) : null, mk && mk.ccy !== 'USD' ? q(`${mk.ccy}=X`, `US dollar in ${mk.ccy}`) : null]);
       return { index, fx, ccy: mk?.ccy ?? null };
     });
-    return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, market, updated: f.updated }, { sMaxAge: 900 });
+    return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, mood: f.mood?.[cc] ?? null, market, updated: f.updated }, { sMaxAge: 900 });
   }
   const { val } = await cached(`trends:sum:${f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, () => false));
   const lite = { ...val, bans: [], recalls: [] }; // loaded with the Bans tab

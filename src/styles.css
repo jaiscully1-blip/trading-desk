@@ -3991,3 +3991,16 @@ img, a, svg { -webkit-user-drag: none; }
 .gtr-snap { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .gtr-q { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 3px 0; }
 .gtr-econ { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+
+/* Global trends: public mood */
+.gtr-mood { grid-column: 1 / -1; }
+.gtr-poll ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; max-width: 460px; }
+.gtr-poll li { display: grid; grid-template-columns: minmax(70px, 120px) 1fr 48px; align-items: center; gap: 8px; }
+.gtr-pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtc-mood { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
+.gtc-mood li { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 8px; cursor: pointer; padding: 2px 0; }
+.gtc-mood li:hover .gtc-mn { color: var(--text); text-decoration: underline; }
+.gtc-mn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.gtc-mb { position: relative; height: 10px; border-left: 0; background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+.gtc-mb i { position: absolute; top: 0; bottom: 0; display: block; }
+.gtc-mb i.pos { border-radius: 0 4px 4px 0; } .gtc-mb i.neg { border-radius: 4px 0 0 4px; }

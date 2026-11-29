@@ -6,6 +6,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpsc, fda } from '../shared/wmon';
 import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends';
 import { ytTrending } from '../shared/globaltrends';
+import { parseKalshiEvents } from '../shared/econodds';
+import { kalshiBoard } from '../shared/oddsboard';
+import { APPROVAL_SERIES, POLL_PAGES, approvalOf, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -57,9 +60,16 @@ else {
   if (unsupported) console.log(`videos: ${unsupported} countries not covered by YouTube trending`);
 }
 // Wikipedia publishes a day's most-read list the next day: read yesterday's
-const [y, m, d] = yesterday.split('-');
+// (a run late at night UTC can be before that list is out: then the day before is used)
 for (const lang of WIKI_LANGS) {
-  await tryAdd(`wiki ${lang}`, items, async () => wikiTop(await get(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/${lang}.wikipedia/all-access/${y}/${m}/${d}`), lang, 15));
+  await tryAdd(`wiki ${lang}`, items, async () => {
+    for (const back of [1, 2]) {
+      const [y, m, d] = new Date(Date.now() - back * 86400_000).toISOString().slice(0, 10).split('-');
+      try { return wikiTop(await get(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/${lang}.wikipedia/all-access/${y}/${m}/${d}`), lang, 15); }
+      catch (e) { if (back === 2 || !/HTTP 404/.test((e as Error).message)) throw e; }
+    }
+    return [];
+  });
   await sleep(300);
 }
 await tryAdd('ai models', items, async () => hfTrending(await get('https://huggingface.co/api/models?sort=trendingScore&limit=30')));
@@ -113,6 +123,38 @@ db = addNews(db, news, today);
     await sleep(500);
   }
   db.econ = econ;
+}
+// public mood per country: consumer confidence (OECD, Eurostat), party polls (Wikipedia, slowly: it rate-limits),
+// leader approval implied by Kalshi markets, election odds (Polymarket). Each part that fails keeps last time's value.
+{
+  const mood: Record<string, Mood> = JSON.parse(JSON.stringify(db.mood ?? {}));
+  const put = (cc: string, k: keyof Mood, v: any) => { mood[cc] = { ...(mood[cc] ?? {}), [k]: v }; };
+  try { for (const [cc, v] of Object.entries(parseOecdCci(await get('https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/.M.CCICP.IX._Z.AA.IX._Z.H?startPeriod=' + new Date(Date.now() - 200 * 86400_000).toISOString().slice(0, 7) + '&dimensionAtObservation=AllDimensions&format=csvfilewithlabels', 'text')))) put(cc, 'cci', v); }
+  catch (e) { errors.push(`consumer confidence OECD: ${(e as Error).message}`); }
+  try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
+  catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }
+  for (const [cc, page] of Object.entries(POLL_PAGES)) {
+    try {
+      const j = await get(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1`, 'json', { 'user-agent': 'trade-desk-research/0.1 (personal research project)' });
+      if (j?.error) { errors.push(`polls ${cc}: page not found`); continue; }
+      put(cc, 'poll', parseWikiPolls(String(j?.parse?.text ?? ''), page) ?? { page, unreadable: true });
+    } catch (e) { errors.push(`polls ${cc}: ${(e as Error).message}`); }
+    await sleep(3000);
+  }
+  for (const a of APPROVAL_SERIES) {
+    try {
+      const ev = parseKalshiEvents(await get(`https://external-api.kalshi.com/trade-api/v2/events?series_ticker=${a.series}&status=open&with_nested_markets=true&limit=3`))[0];
+      if (ev) { const b = kalshiBoard(ev, { group: 'Rates', series: a.series, name: a.leader }); const pct = approvalOf(ev, b.median ?? b.likeliest); if (pct) put(a.cc, 'approval', [{ leader: a.leader, pct, src: 'Kalshi market', url: b.url, closes: b.closes ?? '' }]); }
+    } catch (e) { errors.push(`approval ${a.cc}: ${(e as Error).message}`); }
+  }
+  try {
+    const evs = (await get('https://gamma-api.polymarket.com/events?closed=false&active=true&tag_slug=elections&order=volume24hr&ascending=false&limit=100')) as any[];
+    const by: Record<string, NonNullable<ReturnType<typeof electionOf>>[]> = {};
+    for (const e of evs ?? []) { const cc = electionCountry(String(e?.title ?? '')); const x = cc ? electionOf(e) : null; if (cc && x) (by[cc] ??= []).push(x); }
+    for (const cc of Object.keys(mood)) delete mood[cc].elections;
+    for (const [cc, xs] of Object.entries(by)) put(cc, 'elections', xs.slice(0, 4));
+  } catch (e) { errors.push(`election odds: ${(e as Error).message}`); }
+  db.mood = mood;
 }
 // public holidays for the next 60 days (Nager.Date: ~120 of our countries)
 try {

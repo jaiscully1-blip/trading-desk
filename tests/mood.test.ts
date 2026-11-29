@@ -1,0 +1,56 @@
+// Public mood parsers, on real responses saved 2026-11-28 (trimmed): Wikipedia polling pages, OECD and Eurostat
+// consumer confidence, Kalshi approval ladders, Polymarket election events.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseKalshiEvents } from '../shared/econodds';
+import { kalshiBoard } from '../shared/oddsboard';
+import { approvalOf, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
+
+const F = (f: string) => readFileSync(new URL(`./fixtures/mood/${f}`, import.meta.url), 'utf8');
+const approval = (s: string) => { const ev = parseKalshiEvents(JSON.parse(F(`kalshi-${s}.json`)))[0]; const b = kalshiBoard(ev, { group: 'Rates', series: s, name: s }); return approvalOf(ev, b.median ?? b.likeliest); };
+
+describe('Wikipedia party polls', () => {
+  it('reads the UK page: whole-word exclusions keep Reform ("Ref")', () => {
+    const p = parseWikiPolls(F('wiki-gb.html'), 'gb')!;
+    expect(p.polls).toBe(8);
+    expect(p.parties.slice(0, 3).map((x) => x.name)).toEqual(['Lab', 'Con', 'Ref']);
+    expect(p.parties.some((x) => /sample/i.test(x.name))).toBe(false);
+    const sum = p.parties.reduce((a, b) => a + b.pct, 0); expect(sum).toBeGreaterThan(90); expect(sum).toBeLessThan(105);
+  });
+  it('reads Germany (two-row header) and keeps Die Linke', () => {
+    const p = parseWikiPolls(F('wiki-de.html'), 'de')!;
+    expect(p.parties[0]).toEqual({ name: 'AfD', pct: 27.6 });
+    expect(p.parties.map((x) => x.name)).toContain('Linke');
+    expect(p.date).toBe('24–26 Nov 2026');
+  });
+  it('reads Japan', () => expect(parseWikiPolls(F('wiki-jp.html'), 'jp')!.parties.map((x) => x.name)).toContain('LDP'));
+  it('reports Australia as unreadable rather than guessing (grouped first-preference / two-party columns)', () => expect(parseWikiPolls(F('wiki-au.html'), 'au')).toBeNull());
+});
+
+describe('consumer confidence', () => {
+  it('OECD: latest month per country, 100 = long-run average', () => {
+    const o = parseOecdCci(F('oecd.csv'));
+    expect(Object.keys(o).sort()).toEqual(['de', 'gb', 'jp', 'pl', 'us']);
+    expect(o.us).toMatchObject({ v: 96, period: '2026-10', src: 'OECD' });
+  });
+  it('Eurostat: net balance per country, Greece is EL, aggregates left out', () => {
+    const e = parseEurostatCci(JSON.parse(F('eurostat.json')));
+    expect(e.gr).toMatchObject({ v: -50.5, period: '2026-11' });
+    expect(e.de.v).toBe(-14.3);
+    expect(Object.keys(e).every((k) => k.length === 2)).toBe(true);
+  });
+});
+
+describe('leader approval from Kalshi', () => {
+  it('range ladder: the range where the odds pass 50%', () => expect(approval('KXAPRPOTUS')).toBe('37.4–37.6%'));
+  it('"at least" ladder is cumulative: between the last rung above 50% and the next', () => expect(approval('KXSHEINBAUMAPPROVE')).toBe('68–70%'));
+});
+
+describe('election odds from Polymarket', () => {
+  const evs = JSON.parse(F('pm-elections.json')) as any[];
+  it('maps titles to countries', () => expect(evs.map((e) => electionCountry(e.title))).toEqual(['fr', 'es', 'il', 'us']));
+  it('takes the leading outcome by its Yes price', () => {
+    expect(electionOf(evs[1])).toMatchObject({ leader: 'Alberto Núñez Feijóo', p: 0.885 });
+    expect(electionOf(evs[0])!.url).toBe('https://polymarket.com/event/next-french-presidential-election');
+  });
+});
