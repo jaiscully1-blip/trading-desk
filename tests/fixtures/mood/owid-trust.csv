@@ -1,0 +1,327 @@
+entity,code,year,trust_in_government,owid_region
+Argentina,ARG,2007,46.5,South America
+Argentina,ARG,2010,30.333334,South America
+Argentina,ARG,2013,48.666668,South America
+Argentina,ARG,2016,40.333332,South America
+Argentina,ARG,2019,28,South America
+Argentina,ARG,2022,34.666668,South America
+Argentina,ARG,2024,33.5,South America
+Australia,AUS,2007,53,Oceania
+Australia,AUS,2010,62.5,Oceania
+Australia,AUS,2013,47,Oceania
+Australia,AUS,2016,46.333332,Oceania
+Australia,AUS,2019,46.333332,Oceania
+Australia,AUS,2022,49,Oceania
+Australia,AUS,2024,49,Oceania
+Austria,AUT,2007,50,Europe
+Austria,AUT,2010,41,Europe
+Austria,AUT,2013,40.333332,Europe
+Austria,AUT,2016,43,Europe
+Austria,AUT,2019,48,Europe
+Austria,AUT,2022,56.666668,Europe
+Austria,AUT,2024,46,Europe
+Belgium,BEL,2007,57.5,Europe
+Belgium,BEL,2010,40,Europe
+Belgium,BEL,2013,42.666668,Europe
+Belgium,BEL,2016,45,Europe
+Belgium,BEL,2019,40.666668,Europe
+Belgium,BEL,2022,44.333332,Europe
+Belgium,BEL,2024,50.5,Europe
+Brazil,BRA,2007,36,South America
+Brazil,BRA,2010,48.333332,South America
+Brazil,BRA,2013,43,South America
+Brazil,BRA,2016,27.333334,South America
+Brazil,BRA,2019,22.666666,South America
+Brazil,BRA,2022,36,South America
+Brazil,BRA,2024,45,South America
+Bulgaria,BGR,2007,28,Europe
+Bulgaria,BGR,2010,37,Europe
+Bulgaria,BGR,2013,26,Europe
+Bulgaria,BGR,2016,20.333334,Europe
+Bulgaria,BGR,2019,27.333334,Europe
+Bulgaria,BGR,2022,22.666666,Europe
+Bulgaria,BGR,2024,10.5,Europe
+Canada,CAN,2007,54,North America
+Canada,CAN,2010,58.333332,North America
+Canada,CAN,2013,52.666668,North America
+Canada,CAN,2016,59.333332,North America
+Canada,CAN,2019,60.333332,North America
+Canada,CAN,2022,57.333332,North America
+Canada,CAN,2024,47.5,North America
+Chile,CHL,2007,50.5,South America
+Chile,CHL,2010,49,South America
+Chile,CHL,2013,32.333332,South America
+Chile,CHL,2016,30,South America
+Chile,CHL,2019,25,South America
+Chile,CHL,2022,23,South America
+Chile,CHL,2024,34.5,South America
+Colombia,COL,2007,49.5,South America
+Colombia,COL,2010,54.333332,South America
+Colombia,COL,2013,36.666668,South America
+Colombia,COL,2016,27.666666,South America
+Colombia,COL,2019,27.333334,South America
+Colombia,COL,2022,32,South America
+Colombia,COL,2024,29.5,South America
+Costa Rica,CRI,2007,41.5,North America
+Costa Rica,CRI,2010,47,North America
+Costa Rica,CRI,2013,28.666666,North America
+Costa Rica,CRI,2016,31.333334,North America
+Costa Rica,CRI,2019,39,North America
+Costa Rica,CRI,2022,40.666668,North America
+Costa Rica,CRI,2024,49.5,North America
+Croatia,HRV,2007,39,Europe
+Croatia,HRV,2013,28.5,Europe
+Croatia,HRV,2016,27.333334,Europe
+Croatia,HRV,2019,25,Europe
+Croatia,HRV,2022,25.666666,Europe
+Croatia,HRV,2024,46.5,Europe
+Czechia,CZE,2007,27.5,Europe
+Czechia,CZE,2010,33,Europe
+Czechia,CZE,2013,20.666666,Europe
+Czechia,CZE,2016,40,Europe
+Czechia,CZE,2019,38,Europe
+Czechia,CZE,2022,31.333334,Europe
+Czechia,CZE,2024,37,Europe
+Denmark,DNK,2007,63,Europe
+Denmark,DNK,2010,63,Europe
+Denmark,DNK,2013,46.333332,Europe
+Denmark,DNK,2016,50.333332,Europe
+Denmark,DNK,2019,61,Europe
+Denmark,DNK,2022,67,Europe
+Denmark,DNK,2024,54.5,Europe
+Estonia,EST,2007,43,Europe
+Estonia,EST,2010,27.5,Europe
+Estonia,EST,2013,31.666666,Europe
+Estonia,EST,2016,36.333332,Europe
+Estonia,EST,2019,41,Europe
+Estonia,EST,2022,49.666668,Europe
+Estonia,EST,2024,46,Europe
+Finland,FIN,2007,76,Europe
+Finland,FIN,2010,59,Europe
+Finland,FIN,2013,53,Europe
+Finland,FIN,2016,50.666668,Europe
+Finland,FIN,2019,60,Europe
+Finland,FIN,2022,76.666664,Europe
+Finland,FIN,2024,70.5,Europe
+France,FRA,2007,34,Europe
+France,FRA,2010,44,Europe
+France,FRA,2013,40.666668,Europe
+France,FRA,2016,29,Europe
+France,FRA,2019,37.666668,Europe
+France,FRA,2022,43.333332,Europe
+France,FRA,2024,41.5,Europe
+Germany,DEU,2007,33.5,Europe
+Germany,DEU,2010,45.333332,Europe
+Germany,DEU,2013,50,Europe
+Germany,DEU,2016,59.333332,Europe
+Germany,DEU,2019,59.333332,Europe
+Germany,DEU,2022,62,Europe
+Germany,DEU,2024,52,Europe
+Greece,GRC,2007,43.5,Europe
+Greece,GRC,2010,28,Europe
+Greece,GRC,2013,15,Europe
+Greece,GRC,2016,25.333334,Europe
+Greece,GRC,2019,23.333334,Europe
+Greece,GRC,2022,35.333332,Europe
+Greece,GRC,2024,29.5,Europe
+Hungary,HUN,2007,30.5,Europe
+Hungary,HUN,2010,22.5,Europe
+Hungary,HUN,2013,30,Europe
+Hungary,HUN,2016,29.666666,Europe
+Hungary,HUN,2019,41.666668,Europe
+Hungary,HUN,2022,43,Europe
+Hungary,HUN,2024,33.5,Europe
+Iceland,ISL,2010,24,Europe
+Iceland,ISL,2013,36,Europe
+Iceland,ISL,2016,39.5,Europe
+Iceland,ISL,2019,44.5,Europe
+Iceland,ISL,2022,58,Europe
+Iceland,ISL,2024,42.5,Europe
+Indonesia,IDN,2007,56,Asia
+Indonesia,IDN,2010,70.333336,Asia
+Indonesia,IDN,2013,69.666664,Asia
+Indonesia,IDN,2016,70,Asia
+Indonesia,IDN,2019,81.666664,Asia
+Indonesia,IDN,2022,81.333336,Asia
+Indonesia,IDN,2024,83.5,Asia
+Ireland,IRL,2007,63,Europe
+Ireland,IRL,2010,37.666668,Europe
+Ireland,IRL,2013,39,Europe
+Ireland,IRL,2016,53.333332,Europe
+Ireland,IRL,2019,60,Europe
+Ireland,IRL,2022,62,Europe
+Ireland,IRL,2024,61,Europe
+Israel,ISR,2007,28,Asia
+Israel,ISR,2010,34.333332,Asia
+Israel,ISR,2013,35.333332,Asia
+Israel,ISR,2016,43,Asia
+Israel,ISR,2019,43.666668,Asia
+Israel,ISR,2022,41.666668,Asia
+Israel,ISR,2024,42,Asia
+Italy,ITA,2007,27,Europe
+Italy,ITA,2010,36.333332,Europe
+Italy,ITA,2013,23,Europe
+Italy,ITA,2016,27,Europe
+Italy,ITA,2019,22,Europe
+Italy,ITA,2022,37.666668,Europe
+Italy,ITA,2024,40,Europe
+Japan,JPN,2007,29.5,Asia
+Japan,JPN,2010,24.666666,Asia
+Japan,JPN,2013,25.333334,Asia
+Japan,JPN,2016,36.333332,Asia
+Japan,JPN,2019,40,Asia
+Japan,JPN,2022,38,Asia
+Japan,JPN,2024,33,Asia
+Latvia,LVA,2007,28.5,Europe
+Latvia,LVA,2010,14.5,Europe
+Latvia,LVA,2013,17.666666,Europe
+Latvia,LVA,2016,28.333334,Europe
+Latvia,LVA,2019,23.333334,Europe
+Latvia,LVA,2022,30,Europe
+Latvia,LVA,2024,31,Europe
+Lithuania,LTU,2007,24,Europe
+Lithuania,LTU,2010,13.333333,Europe
+Lithuania,LTU,2013,23.666666,Europe
+Lithuania,LTU,2016,33,Europe
+Lithuania,LTU,2019,35,Europe
+Lithuania,LTU,2022,34.666668,Europe
+Lithuania,LTU,2024,42.5,Europe
+Luxembourg,LUX,2010,79.5,Europe
+Luxembourg,LUX,2013,75,Europe
+Luxembourg,LUX,2016,67.666664,Europe
+Luxembourg,LUX,2019,76,Europe
+Luxembourg,LUX,2022,79,Europe
+Luxembourg,LUX,2024,82,Europe
+Mexico,MEX,2007,42.5,North America
+Mexico,MEX,2010,41,North America
+Mexico,MEX,2013,38,North America
+Mexico,MEX,2016,29,North America
+Mexico,MEX,2019,35,North America
+Mexico,MEX,2022,49,North America
+Mexico,MEX,2024,59.5,North America
+Netherlands,NLD,2007,54.5,Europe
+Netherlands,NLD,2010,63,Europe
+Netherlands,NLD,2013,57,Europe
+Netherlands,NLD,2016,56,Europe
+Netherlands,NLD,2019,65,Europe
+Netherlands,NLD,2022,61,Europe
+Netherlands,NLD,2024,51,Europe
+New Zealand,NZL,2007,61,Oceania
+New Zealand,NZL,2010,55,Oceania
+New Zealand,NZL,2013,59.666668,Oceania
+New Zealand,NZL,2016,60.666668,Oceania
+New Zealand,NZL,2019,64.333336,Oceania
+New Zealand,NZL,2022,59,Oceania
+New Zealand,NZL,2024,50.5,Oceania
+Norway,NOR,2007,68,Europe
+Norway,NOR,2010,54,Europe
+Norway,NOR,2013,66,Europe
+Norway,NOR,2016,65,Europe
+Norway,NOR,2019,66.666664,Europe
+Norway,NOR,2022,74.666664,Europe
+Norway,NOR,2024,58,Europe
+Peru,PER,2007,19.5,South America
+Peru,PER,2010,17.666666,South America
+Peru,PER,2013,26,South America
+Peru,PER,2016,23.333334,South America
+Peru,PER,2019,22.666666,South America
+Peru,PER,2022,23,South America
+Peru,PER,2024,13.5,South America
+Poland,POL,2007,13,Europe
+Poland,POL,2010,31.666666,Europe
+Poland,POL,2013,23.333334,Europe
+Poland,POL,2016,28,Europe
+Poland,POL,2019,47.666668,Europe
+Poland,POL,2022,29,Europe
+Poland,POL,2024,43,Europe
+Portugal,PRT,2007,45,Europe
+Portugal,PRT,2010,28.666666,Europe
+Portugal,PRT,2013,20.666666,Europe
+Portugal,PRT,2016,26.666666,Europe
+Portugal,PRT,2019,48.666668,Europe
+Portugal,PRT,2022,59.333332,Europe
+Portugal,PRT,2024,43,Europe
+Romania,ROU,2007,23.5,Europe
+Romania,ROU,2010,16,Europe
+Romania,ROU,2013,20,Europe
+Romania,ROU,2016,22.333334,Europe
+Romania,ROU,2019,23,Europe
+Romania,ROU,2022,20.666666,Europe
+Romania,ROU,2024,25.5,Europe
+Slovakia,SVK,2007,16,Europe
+Slovakia,SVK,2010,31,Europe
+Slovakia,SVK,2013,31,Europe
+Slovakia,SVK,2016,32,Europe
+Slovakia,SVK,2019,30,Europe
+Slovakia,SVK,2022,24.333334,Europe
+Slovakia,SVK,2024,32,Europe
+Slovenia,SVN,2007,48,Europe
+Slovenia,SVN,2010,35,Europe
+Slovenia,SVN,2013,19.333334,Europe
+Slovenia,SVN,2016,21,Europe
+Slovenia,SVN,2019,29.333334,Europe
+Slovenia,SVN,2022,41.333332,Europe
+Slovenia,SVN,2024,41,Europe
+South Africa,ZAF,2007,63,Africa
+South Africa,ZAF,2010,52.333332,Africa
+South Africa,ZAF,2013,52.333332,Africa
+South Africa,ZAF,2016,51.666668,Africa
+South Africa,ZAF,2019,48,Africa
+South Africa,ZAF,2022,48,Africa
+South Africa,ZAF,2024,47.5,Africa
+South Korea,KOR,2007,23.5,Asia
+South Korea,KOR,2010,28.666666,Asia
+South Korea,KOR,2013,28.666666,Asia
+South Korea,KOR,2016,26,Asia
+South Korea,KOR,2019,37.666668,Asia
+South Korea,KOR,2022,39,Asia
+South Korea,KOR,2024,29.5,Asia
+Spain,ESP,2007,50.5,Europe
+Spain,ESP,2010,43.333332,Europe
+Spain,ESP,2013,27.666666,Europe
+Spain,ESP,2016,26.333334,Europe
+Spain,ESP,2019,31,Europe
+Spain,ESP,2022,37,Europe
+Spain,ESP,2024,40.5,Europe
+Sweden,SWE,2007,50,Europe
+Sweden,SWE,2010,57,Europe
+Sweden,SWE,2013,61.666668,Europe
+Sweden,SWE,2016,51.666668,Europe
+Sweden,SWE,2019,52,Europe
+Sweden,SWE,2022,66.333336,Europe
+Sweden,SWE,2024,52,Europe
+Switzerland,CHE,2007,63,Europe
+Switzerland,CHE,2010,58,Europe
+Switzerland,CHE,2013,77,Europe
+Switzerland,CHE,2016,78,Europe
+Switzerland,CHE,2019,82.666664,Europe
+Switzerland,CHE,2022,83.666664,Europe
+Switzerland,CHE,2024,82.5,Europe
+Thailand,THA,2007,49,Asia
+Thailand,THA,2010,53.333332,Asia
+Thailand,THA,2013,58.333332,Asia
+Thailand,THA,2016,67.666664,Asia
+Thailand,THA,2019,56.333332,Asia
+Thailand,THA,2022,31,Asia
+Thailand,THA,2024,55,Asia
+Turkey,TUR,2007,58,Asia
+Turkey,TUR,2010,57.5,Asia
+Turkey,TUR,2013,55.666668,Asia
+Turkey,TUR,2016,54.333332,Asia
+Turkey,TUR,2019,55.333332,Asia
+Turkey,TUR,2022,47.333332,Asia
+Turkey,TUR,2024,40,Asia
+United Kingdom,GBR,2007,42.5,Europe
+United Kingdom,GBR,2010,40,Europe
+United Kingdom,GBR,2013,42.333332,Europe
+United Kingdom,GBR,2016,43,Europe
+United Kingdom,GBR,2019,40,Europe
+United Kingdom,GBR,2022,35.666668,Europe
+United Kingdom,GBR,2024,34.5,Europe
+United States,USA,2007,47.5,North America
+United States,USA,2010,43.333332,North America
+United States,USA,2013,34,North America
+United States,USA,2016,33.333332,North America
+United States,USA,2019,35.333332,North America
+United States,USA,2022,39,North America
+United States,USA,2024,28,North America

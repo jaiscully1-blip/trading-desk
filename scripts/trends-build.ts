@@ -8,7 +8,7 @@ import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends'
 import { ytTrending } from '../shared/globaltrends';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { APPROVAL_SERIES, POLL_PAGES, approvalOf, parseDbnomicsCci, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
+import { APPROVAL_SERIES, POLL_PAGES, approvalOf, parseDbnomicsCci, parseOwidTrust, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -142,6 +142,8 @@ db = addNews(db, news, today);
       } catch (e2) { errors.push(`consumer confidence OECD: ${(e as Error).message}; DBnomics: ${(e2 as Error).message}`); }
     }
   }
+  try { for (const [cc, v] of Object.entries(parseOwidTrust(await get('https://ourworldindata.org/grapher/oecd-average-trust-in-governments.csv?useColumnShortNames=true', 'text')))) put(cc, 'trust', v); }
+  catch (e) { errors.push(`trust in government: ${(e as Error).message}`); }
   try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
   catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }
   for (const [cc, page] of Object.entries(POLL_PAGES)) {
