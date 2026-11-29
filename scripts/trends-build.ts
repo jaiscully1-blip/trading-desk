@@ -8,7 +8,7 @@ import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends'
 import { ytTrending } from '../shared/globaltrends';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { APPROVAL_SERIES, POLL_PAGES, approvalOf, parseDbnomicsCci, parseOwidTrust, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
+import { APPROVAL_PAGES, APPROVAL_SERIES, POLL_MIN_TWO, POLL_PAGES, approvalOf, parseWikiApproval, parseDbnomicsCci, parseOwidTrust, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -146,17 +146,24 @@ db = addNews(db, news, today);
   catch (e) { errors.push(`trust in government: ${(e as Error).message}`); }
   try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
   catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }
-  // Wikipedia sometimes stops answering for a while: pages that failed get a second pass after a 2-minute pause
-  let todo = Object.entries(POLL_PAGES);
+  // Wikipedia pages: party polls and leader approval (one fetch per page; Japan's page has both). Wikipedia sometimes
+  // stops answering for a while: pages that failed get a second pass after a 2-minute pause
+  const jobs = new Map<string, { poll?: string; approval?: string }>();
+  for (const [cc, page] of Object.entries(POLL_PAGES)) jobs.set(page, { ...jobs.get(page), poll: cc });
+  for (const [cc, page] of Object.entries(APPROVAL_PAGES)) jobs.set(page, { ...jobs.get(page), approval: cc });
+  let todo = [...jobs.entries()];
   for (let pass = 0; pass < 2 && todo.length; pass++) {
-    if (pass) { console.log(`polls: ${todo.length} pages to try again`); await sleep(120_000); }
+    if (pass) { console.log(`wikipedia: ${todo.length} pages to try again`); await sleep(120_000); }
     const failed: typeof todo = [];
-    for (const [cc, page] of todo) {
+    for (const [page, job] of todo) {
+      const who = job.poll ?? job.approval;
       try {
         const j = await get(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1`, 'json', { 'user-agent': 'trade-desk-research/0.1 (personal research project)' });
-        if (j?.error) { errors.push(`polls ${cc}: page not found`); continue; }
-        put(cc, 'poll', parseWikiPolls(String(j?.parse?.text ?? ''), page) ?? { page, unreadable: true });
-      } catch (e) { if (pass) errors.push(`polls ${cc}: ${(e as Error).message}`); else failed.push([cc, page]); }
+        if (j?.error) { errors.push(`polls ${who}: page not found`); continue; }
+        const html = String(j?.parse?.text ?? '');
+        if (job.poll) put(job.poll, 'poll', parseWikiPolls(html, page, POLL_MIN_TWO.has(job.poll) ? 2 : 3) ?? { page, unreadable: true });
+        if (job.approval) { const a = parseWikiApproval(html, page); if (a) put(job.approval, 'approval', [a]); else { delete mood[job.approval]?.approval; errors.push(`approval ${job.approval}: no current table`); } }
+      } catch (e) { if (pass) errors.push(`polls ${who}: ${(e as Error).message}`); else failed.push([page, job]); }
       await sleep(3000);
     }
     todo = failed;
