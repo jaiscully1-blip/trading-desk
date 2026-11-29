@@ -43,7 +43,9 @@ jobs:
           python-version: "3.12"
       - name: Install TradingAgents
         run: |
-          git clone --depth 1 https://github.com/TauricResearch/TradingAgents.git /tmp/ta
+          # pinned: TradingAgents 1.0 (2026-11-24) was rewritten in TypeScript with no Python package, which broke this
+          # step from Nov 25. v0.7.1 is the last Python release, the one agents/run.py is written for.
+          git clone --depth 1 --branch v0.7.1 https://github.com/TauricResearch/TradingAgents.git /tmp/ta
           pip install --quiet /tmp/ta
       - name: Run the analysts
         id: run
