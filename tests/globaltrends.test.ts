@@ -181,3 +181,26 @@ describe('global trends: charts', () => {
     expect(c.timelines.of).toEqual([3]); // jp, us, fr were collected
   });
 });
+
+describe('global trends: country snapshot', () => {
+  it('reads World Bank figures for our countries only (no "World" or region aggregates)', async () => {
+    const { parseWb } = await import('../shared/globaltrends');
+    const g = parseWb(js('wb-gdp.json'));
+    expect(g.jp).toMatchObject({ year: expect.stringMatching(/^20\d\d$/) });
+    expect(Number.isFinite(g.us.v)).toBe(true);
+    expect(Object.keys(g).every((k) => k.length === 2)).toBe(true);
+    expect(g['1w']).toBeUndefined();
+  });
+  it('keeps the next 60 days of public holidays', async () => {
+    const { parseNager } = await import('../shared/globaltrends');
+    const h = parseNager(js('nager-jp.json'), '2026-11-01');
+    expect(h.length).toBeGreaterThan(0);
+    expect(h.every((x) => x.date >= '2026-11-01' && x.date <= '2026-12-31')).toBe(true);
+  });
+  it('reads a Yahoo chart into last price and 1-day / 1-month change', async () => {
+    const { yahooQuote } = await import('../shared/globaltrends');
+    const q = yahooQuote(js('yahoo-n225.json'), '^N225', 'Nikkei 225')!;
+    expect(q.last).toBeGreaterThan(1000);
+    expect(q.m1).not.toBeNull();
+  });
+});

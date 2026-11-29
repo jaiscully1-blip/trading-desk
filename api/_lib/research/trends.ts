@@ -1,7 +1,8 @@
 // GET /api/research?fn=trends -> the Global trends page: spreading trends, each country's charts and what is new there this
 // week, worldwide lists (AI models, GitHub, launches) and Wikipedia's most-read pages, from published/trends.json (built
 // nightly by .github/workflows/trends.yml). Research, not advice.
-import { COUNTRIES, summarize, type TrendDb } from '../../../shared/globaltrends.js';
+import { COUNTRIES, MARKET, summarize, yahooQuote, type Quote, type TrendDb } from '../../../shared/globaltrends.js';
+import { YH_HEADERS } from '../yahoo.js';
 import { cached, getJson, json } from '../core.js';
 
 const REPO = process.env.GITHUB_REPO || 'jaiscully1-blip/trading-desk';
@@ -24,7 +25,14 @@ export async function trends(req: Request): Promise<Response> {
   if (cc) {
     if (!COUNTRIES.some((c) => c.cc === cc)) return json({ error: 'unknown country' }, { status: 400 });
     const { val } = await cached(`trends:cc:${cc}:${f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, (x) => x === cc).countries.find((c) => c.cc === cc)!);
-    return json({ country: val, updated: f.updated }, { sMaxAge: 1800 });
+    // the country's main stock index and its currency against the dollar, live from Yahoo (cached 15 minutes)
+    const mk = MARKET[cc];
+    const { val: market } = await cached(`trends:mkt:${cc}`, 900, async () => {
+      const q = async (sym: string, name: string): Promise<Quote | null> => { try { return yahooQuote(await getJson(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=1d`, 'yahoo', 8000, { headers: YH_HEADERS }), sym, name); } catch { return null; } };
+      const [index, fx] = await Promise.all([mk?.index ? q(mk.index[0], mk.index[1]) : null, mk && mk.ccy !== 'USD' ? q(`${mk.ccy}=X`, `US dollar in ${mk.ccy}`) : null]);
+      return { index, fx, ccy: mk?.ccy ?? null };
+    });
+    return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, market, updated: f.updated }, { sMaxAge: 900 });
   }
   const { val } = await cached(`trends:sum:${f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, () => false));
   const lite = { ...val, bans: [], recalls: [] }; // loaded with the Bans tab

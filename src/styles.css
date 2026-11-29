@@ -3988,3 +3988,6 @@ img, a, svg { -webkit-user-drag: none; }
 .ob-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
 .ob-bar i { display: block; height: 100%; background: var(--gc1, #3987e5); border-radius: 0 4px 4px 0; }
 .ob-p { text-align: right; }
+.gtr-snap { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.gtr-q { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 3px 0; }
+.gtr-econ { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }

@@ -4,7 +4,7 @@
 //   SEC_USER_AGENT="your-app contact@example.com" npx --yes tsx@4.19.2 scripts/trends-build.ts
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpsc, fda } from '../shared/wmon';
-import { itunesGenres } from '../shared/globaltrends';
+import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -90,6 +90,28 @@ try { news.push(...asNews(fda(await get('https://api.fda.gov/food/enforcement.js
 
 let db = mergeNight(prev, items, today);
 db = addNews(db, news, today);
+
+// economy snapshot per country (World Bank, yearly figures: one call per indicator covers every country)
+{
+  const econ: TrendDb['econ'] = { ...(db.econ ?? {}) };
+  for (const ind of ECON) {
+    try { for (const [cc, v] of Object.entries(parseWb(await get(`https://api.worldbank.org/v2/country/all/indicator/${ind.code}?format=json&mrv=1&per_page=400`)))) econ[cc] = { ...(econ[cc] ?? {}), [ind.key]: v }; }
+    catch (e) { errors.push(`economy ${ind.label}: ${(e as Error).message}`); }
+    await sleep(500);
+  }
+  db.econ = econ;
+}
+// public holidays for the next 60 days (Nager.Date: ~120 of our countries)
+try {
+  const have = new Set(((await get('https://date.nager.at/api/v3/AvailableCountries')) as any[]).map((c) => String(c.countryCode).toLowerCase()));
+  const holidays: Record<string, ReturnType<typeof parseNager>> = {};
+  const years = [...new Set([today.slice(0, 4), new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 4)])];
+  await pool(COUNTRIES.filter((c) => have.has(c.cc)), 3, async (c) => {
+    try { holidays[c.cc] = (await Promise.all(years.map(async (y) => parseNager(await get(`https://date.nager.at/api/v3/PublicHolidays/${y}/${c.cc.toUpperCase()}`), today)))).flat(); }
+    catch (e) { errors.push(`holidays ${c.cc}: ${(e as Error).message}`); }
+  }, 200);
+  db.holidays = holidays;
+} catch (e) { errors.push(`holidays: ${(e as Error).message}`); }
 
 // app categories (for the Charts tab's category mix): Apple's lookup, 150 apps a call, for apps that have none yet; apps
 // missing from the US store are looked up again in a country where they chart. Paced: Apple allows ~20 calls a minute.
