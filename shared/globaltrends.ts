@@ -65,8 +65,8 @@ export const STACK_LABEL: Record<number, string> = { 1: 'First 15', 2: 'Next 15'
 /** Wikipedia languages read (one list per language, stored under `wiki:<lang>`). */
 export const WIKI_LANGS = [...new Set(COUNTRIES.map((c) => c.wiki).filter(Boolean))];
 
-export type Src = 'apps-free' | 'apps-paid' | 'wiki' | 'steam' | 'music' | 'ai-models' | 'github' | 'launches';
-export const SRC_LABEL: Record<Src, string> = { 'apps-free': 'Top free apps', 'apps-paid': 'Top paid apps', wiki: 'Most-read Wikipedia pages', steam: 'Top-selling games (Steam)', music: 'Top songs (Spotify, via Kworb)', 'ai-models': 'Trending AI models (Hugging Face)', github: 'Fastest-rising new GitHub projects', launches: 'Product launches (Product Hunt)' };
+export type Src = 'apps-free' | 'apps-paid' | 'wiki' | 'steam' | 'music' | 'video' | 'ai-models' | 'github' | 'launches';
+export const SRC_LABEL: Record<Src, string> = { video: 'Trending videos (YouTube)', 'apps-free': 'Top free apps', 'apps-paid': 'Top paid apps', wiki: 'Most-read Wikipedia pages', steam: 'Top-selling games (Steam)', music: 'Top songs (Spotify, via Kworb)', 'ai-models': 'Trending AI models (Hugging Face)', github: 'Fastest-rising new GitHub projects', launches: 'Product launches (Product Hunt)' };
 /** One entry on one night's list. `where` = a country code, `wiki:<lang>`, or `world` for global lists. */
 export interface Item { src: Src; where: string; id: string; name: string; rank: number; by?: string; url?: string; note?: string }
 
@@ -103,6 +103,12 @@ export function kworbTop(html: string, cc: string, max = 50): Item[] {
   }
   return out;
 }
+
+/** YouTube Data API videos.list chart=mostPopular for one country: the trending videos, with channel and views. */
+export const ytTrending = (j: any, cc: string): Item[] => ((j?.items ?? []) as any[]).filter((v) => v?.id && v?.snippet?.title).map((v, i) => {
+  const views = v.statistics?.viewCount != null ? num(v.statistics.viewCount) : null; // hidden view counts: no number, not "0 views"
+  return { src: 'video' as const, where: cc, id: `yt:${v.id}`, name: unesc(String(v.snippet.title)), rank: i + 1, by: v.snippet.channelTitle ? String(v.snippet.channelTitle) : undefined, url: `https://www.youtube.com/watch?v=${v.id}`, note: views != null ? `${views >= 1e6 ? `${(views / 1e6).toFixed(1)}M` : views >= 1e3 ? `${Math.round(views / 1e3)}K` : views} views` : undefined };
+});
 
 /** Hugging Face models sorted by trending score (global). */
 export const hfTrending = (j: any): Item[] => ((Array.isArray(j) ? j : []) as any[]).filter((m) => m?.id).map((m, i) => ({ src: 'ai-models' as const, where: 'world', id: `hf:${m.id}`, name: String(m.id), rank: i + 1, by: String(m.id).split('/')[0], url: `https://huggingface.co/${m.id}`, note: [m.pipeline_tag, num(m.likes) != null ? `${num(m.likes)} likes` : ''].filter(Boolean).join(' · ') || undefined }));
@@ -247,7 +253,7 @@ export function summarize(db: TrendDb, perList = 10, lists: (cc: string) => bool
   for (const k of Object.keys(world) as Src[]) world[k] = world[k]!.sort((a, b) => a.rank - b.rank).slice(0, 20);
   const wiki = WIKI_LANGS.map((lang) => ({ lang, rows: recs.map((r) => rowAt(r, `wiki:${lang}`, updated, prev)).filter((x): x is Row => !!x).sort((a, b) => a.rank - b.rank).slice(0, perList) }));
   // on the charts in many countries now, and big in only one (top 10 there, on no other country's chart: a copycat lead)
-  const CHART: Src[] = ['apps-free', 'apps-paid', 'steam', 'music'];
+  const CHART: Src[] = ['apps-free', 'apps-paid', 'steam', 'music', 'video'];
   const WIDE = Math.max(5, Math.round(COUNTRIES.length / 4)); // "everywhere" = a quarter of the countries or more
   const wide: Wide[] = [], local: (Row & { cc: string })[] = [];
   for (const r of recs) {
@@ -411,7 +417,7 @@ export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
   const recs = Object.values(db.items), updated = db.updated;
   const local = new Map<string, number>(), bans = new Map<string, number>();
   for (const r of recs) {
-    if (r.src !== 'apps-free' && r.src !== 'apps-paid' && r.src !== 'music' && r.src !== 'steam') continue;
+    if (r.src !== 'apps-free' && r.src !== 'apps-paid' && r.src !== 'music' && r.src !== 'steam' && r.src !== 'video') continue;
     const now = Object.entries(r.seen).filter(([w, s]) => NAME[w] && s.last === updated);
     if (now.length === 1) local.set(now[0][0], (local.get(now[0][0]) ?? 0) + 1);
   }

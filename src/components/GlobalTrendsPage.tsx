@@ -15,7 +15,7 @@ const money = (v: number | null | undefined) => (v == null ? '—' : v >= 1e9 ? 
 const edgar = (r: { cik: string; adsh: string }) => `https://www.sec.gov/Archives/edgar/data/${r.cik}/${r.adsh.replace(/-/g, '')}/`;
 const flag = (cc: string) => (cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐');
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const CHART_SRC: Src[] = ['apps-free', 'apps-paid', 'music', 'steam'];
+const CHART_SRC: Src[] = ['apps-free', 'apps-paid', 'music', 'video', 'steam'];
 /** the explanation lives in a small ⓘ tooltip instead of a paragraph */
 const Info = ({ t }: { t: string }) => <i className="gtr-i" title={t} aria-label={t} role="img">ⓘ</i>;
 
