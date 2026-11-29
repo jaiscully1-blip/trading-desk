@@ -3,7 +3,7 @@
 // what is new there since the last collection, things everywhere now, things big in one country only (copycat leads), worldwide AI models /
 // GitHub projects / launches, and each language's most-read Wikipedia pages. Global research, not investment advice.
 import { useEffect, useRef, useState } from 'react';
-import { COUNTRIES, REGIONS, SRC_LABEL, placeName, type CountrySum, type Row, type Src, type TrendSummary } from '../../shared/globaltrends';
+import { COUNTRIES, ECON, REGIONS, SRC_LABEL, placeName, type CountrySum, type Econ, type Holiday, type Quote, type Row, type Src, type TrendSummary } from '../../shared/globaltrends';
 import { usePersisted } from '../lib/store';
 import { GlobalTrendsCharts } from './GlobalTrendsCharts';
 import { getDeskJson } from './PatentsSection';
@@ -62,18 +62,47 @@ function Bans() {
 </>;
 }
 
+type Mkt = { index: Quote | null; fx: Quote | null; ccy: string | null };
+type Extra = { econ: Econ | null; holidays: Holiday[] | null; market: Mkt | null };
+const chg = (v: number | null) => (v == null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
+const econFmt = (v: number, unit: string) => (unit === '%' ? `${v.toFixed(1)}%` : unit === '$' ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.round(v).toLocaleString('en-US'));
+
+/** Country snapshot: main index and currency (live), economy (World Bank, latest year), next public holidays. */
+function Snapshot({ x }: { x: Extra }) {
+  const q = (t: Quote) => <span className="gtr-q"><b>{t.name}</b> <span className="num">{t.last.toLocaleString('en-US', { maximumFractionDigits: t.last < 10 ? 4 : 2 })}</span> <span className={`small num ${(t.d1 ?? 0) >= 0 ? 'up' : 'down'}`}>{chg(t.d1)} day</span> <span className={`small num ${(t.m1 ?? 0) >= 0 ? 'up' : 'down'}`}>{chg(t.m1)} month</span></span>;
+  const m = x.market, e = x.econ;
+  return (
+    <div className="gtr-snap">
+      <div className="fi-box"><h5>Market <Info t="Main stock index, and the currency against the US dollar (a rising number = the dollar buys more), from Yahoo Finance (unofficial, delayed). Some countries have no index there." /></h5>
+        {m?.index ? q(m.index) : <p className="small muted">No main index available.</p>}
+        {m?.fx ? q(m.fx) : m?.ccy === 'USD' ? <p className="small muted">Currency: US dollar.</p> : !m?.ccy ? <p className="small muted">Currency not mapped.</p> : null}</div>
+      <div className="fi-box"><h5>Economy <Info t="World Bank, latest year available (yearly figures, often a year or two old)." /></h5>
+        {e ? <div className="gtr-econ">{ECON.filter((k) => e[k.key]).map((k) => <span key={k.key} className="small" title={`${k.label}, ${e[k.key].year}`}><span className="muted">{k.label}</span> <b className="num">{econFmt(e[k.key].v, k.unit)}</b> <span className="muted">{e[k.key].year}</span></span>)}</div> : <p className="small muted">Fills in on the next collection.</p>}</div>
+      <div className="fi-box"><h5>Public holidays, next 60 days <Info t="Nager.Date public holiday calendar: markets and app charts often move around holidays." /></h5>
+        {x.holidays == null ? <p className="small muted">Fills in on the next collection (not every country is covered).</p> : x.holidays.length ? <ul className="gtr-news">{x.holidays.slice(0, 6).map((h) => <li key={h.date + h.name}><span className="num">{day(h.date)}</span> {h.name}{h.local && h.local !== h.name && <span className="muted small"> · {h.local}</span>}</li>)}</ul> : <p className="small muted">None in the next 60 days.</p>}</div>
+    </div>
+  );
+}
+
 /** One country's lists, loaded when its tile is opened (the page itself carries only the tiles). */
 function Country({ cc, warm, jump }: { cc: string; warm: boolean; jump: number }) {
   const [c, setC] = useState<CountrySum | null>(null), [err, setErr] = useState('');
+  const [extra, setExtra] = useState<Extra | null>(null);
   const top = useRef<HTMLDivElement>(null);
   // a tile was clicked: bring this country's data into view once it has loaded (no scrolling down by hand)
   useEffect(() => { if (jump && c?.cc === cc) top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [jump, c, cc]);
-  useEffect(() => { setC(null); setErr(''); getDeskJson<{ country?: CountrySum; error?: string }>(`/api/research?fn=trends&cc=${cc}`).then((j) => (j.country ? setC(j.country) : setErr(j.error ?? 'Not available'))).catch((e) => setErr((e as Error).message)); }, [cc]);
+  useEffect(() => {
+    setC(null); setErr(''); setExtra(null);
+    getDeskJson<{ country?: CountrySum; error?: string } & Extra>(`/api/research?fn=trends&cc=${cc}`)
+      .then((j) => { if (j.country) { setC(j.country); setExtra({ econ: j.econ, holidays: j.holidays, market: j.market }); } else setErr(j.error ?? 'Not available'); })
+      .catch((e) => setErr((e as Error).message));
+  }, [cc]);
   if (err) return <p className="small down" ref={top}>{err}</p>;
   if (!c) return <p className="small muted">Loading {placeName(cc)}…</p>;
   return (
     <div className="gtr-country" ref={top}>
       <h4>{flag(c.cc)} {c.name}</h4>
+      {extra && <Snapshot x={extra} />}
       {!warm && <div className="fi-box"><h5>New since the last collection</h5><RowList rows={c.fresh} empty="Nothing new." /></div>}
       <div className="gtr-cols">{CHART_SRC.filter((s) => c.now[s]?.length).map((s) => <div key={s} className="fi-box"><h5>{SRC_LABEL[s]}</h5><RowList rows={c.now[s]} /></div>)}</div>
     </div>

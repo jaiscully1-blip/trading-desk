@@ -145,7 +145,7 @@ export function formdDoc(xml: string, meta: { adsh: string; cik: string; date: s
 export interface Seen { first: string; last: string; days: number; best: number; r: [string, number][] }
 export interface Rec { src: Src; id: string; name: string; by?: string; url?: string; note?: string; genre?: string; seen: Record<string, Seen> }
 export interface News { id: string; cc: string; title: string; url: string; source: string; date: string; kind: 'ban' | 'recall' }
-export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[] }
+export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[]; econ?: Record<string, Econ>; holidays?: Record<string, Holiday[]> }
 export const emptyDb = (): TrendDb => ({ v: 1, updated: '', nights: [], items: {}, raises: [], errors: [] });
 
 /** Add one night's lists. A thing seen again on a new night extends its record; its last 30 ranks are kept per place. */
@@ -456,4 +456,57 @@ export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
   return { map, mix: { cats: [...cats, ...(mixRegions.some((x) => x.n.Other) ? ['Other'] : [])], regions: mixRegions, coverage: apps ? Math.round((withG / apps) * 100) : 0 },
     money: { industries: [...inds, ...(cos.some((r) => !inds.includes(r.industry || 'Not stated')) ? ['Other'] : [])], weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, v })) },
     timelines: { nights, of, items: tl } };
+}
+
+// ---------- country view: economy, market, holidays (Global trends part 2, step 2) ----------
+/** World Bank indicators (yearly, latest available), collected every 2 weeks for every country. */
+export const ECON: { key: string; code: string; label: string; unit: '%' | '$' | '' }[] = [
+  { key: 'gdpGrowth', code: 'NY.GDP.MKTP.KD.ZG', label: 'GDP growth', unit: '%' },
+  { key: 'inflation', code: 'FP.CPI.TOTL.ZG', label: 'Inflation', unit: '%' },
+  { key: 'unemployment', code: 'SL.UEM.TOTL.ZS', label: 'Unemployment', unit: '%' },
+  { key: 'gdpPerCap', code: 'NY.GDP.PCAP.CD', label: 'GDP per person', unit: '$' },
+  { key: 'internet', code: 'IT.NET.USER.ZS', label: 'Internet users', unit: '%' },
+  { key: 'population', code: 'SP.POP.TOTL', label: 'Population', unit: '' },
+];
+export type Econ = Record<string, { v: number; year: string }>;
+/** World Bank /country/all/indicator/<code>?mrv=1 -> country code -> latest value and its year (aggregates like "World" skipped). */
+export function parseWb(j: any): Record<string, { v: number; year: string }> {
+  const out: Record<string, { v: number; year: string }> = {};
+  for (const r of (Array.isArray(j) ? j[1] ?? [] : []) as any[]) { const cc = String(r?.country?.id ?? '').toLowerCase(); if (cc.length === 2 && NAME[cc] && Number.isFinite(r.value)) out[cc] = { v: Number(r.value), year: String(r.date) }; }
+  return out;
+}
+export interface Holiday { date: string; name: string; local: string }
+/** Nager.Date public holidays -> the ones from `from` for `days` days. */
+export const parseNager = (j: any, from: string, days = 60): Holiday[] => {
+  const to = new Date(Date.parse(`${from}T00:00:00Z`) + days * 86400_000).toISOString().slice(0, 10);
+  return ((Array.isArray(j) ? j : []) as any[]).filter((h) => h?.date >= from && h.date <= to && (!h.types || h.types.includes('Public'))).map((h) => ({ date: String(h.date), name: String(h.name), local: String(h.localName ?? '') }));
+};
+/** Main stock index (Yahoo symbol) and currency per country; indexes checked on Yahoo 2026-11-28 (Chile, Colombia, Peru,
+ *  Pakistan and Nigeria have none there). */
+export const MARKET: Record<string, { index?: [string, string]; ccy: string }> = {
+  us: { index: ['^GSPC', 'S&P 500'], ccy: 'USD' }, gb: { index: ['^FTSE', 'FTSE 100'], ccy: 'GBP' }, ca: { index: ['^GSPTSE', 'TSX'], ccy: 'CAD' },
+  de: { index: ['^GDAXI', 'DAX'], ccy: 'EUR' }, fr: { index: ['^FCHI', 'CAC 40'], ccy: 'EUR' }, jp: { index: ['^N225', 'Nikkei 225'], ccy: 'JPY' },
+  kr: { index: ['^KS11', 'KOSPI'], ccy: 'KRW' }, cn: { index: ['000001.SS', 'Shanghai Composite'], ccy: 'CNY' }, in: { index: ['^NSEI', 'Nifty 50'], ccy: 'INR' },
+  br: { index: ['^BVSP', 'Bovespa'], ccy: 'BRL' }, mx: { index: ['^MXX', 'IPC'], ccy: 'MXN' }, id: { index: ['^JKSE', 'Jakarta Composite'], ccy: 'IDR' },
+  au: { index: ['^AXJO', 'ASX 200'], ccy: 'AUD' }, ae: { index: ['DFMGI.AE', 'DFM General'], ccy: 'AED' }, ng: { ccy: 'NGN' },
+  it: { index: ['FTSEMIB.MI', 'FTSE MIB'], ccy: 'EUR' }, es: { index: ['^IBEX', 'IBEX 35'], ccy: 'EUR' }, nl: { index: ['^AEX', 'AEX'], ccy: 'EUR' },
+  se: { index: ['^OMX', 'OMX Stockholm 30'], ccy: 'SEK' }, ch: { index: ['^SSMI', 'SMI'], ccy: 'CHF' }, pl: { index: ['WIG20.WA', 'WIG20'], ccy: 'PLN' },
+  tr: { index: ['XU100.IS', 'BIST 100'], ccy: 'TRY' }, il: { index: ['^TA125.TA', 'TA-125'], ccy: 'ILS' }, sa: { index: ['^TASI.SR', 'Tadawul'], ccy: 'SAR' },
+  sg: { index: ['^STI', 'Straits Times'], ccy: 'SGD' }, tw: { index: ['^TWII', 'TAIEX'], ccy: 'TWD' }, hk: { index: ['^HSI', 'Hang Seng'], ccy: 'HKD' },
+  vn: { index: ['^VNINDEX.VN', 'VN-Index'], ccy: 'VND' }, th: { index: ['^SET.BK', 'SET'], ccy: 'THB' }, ph: { index: ['PSEI.PS', 'PSEi'], ccy: 'PHP' },
+  ar: { index: ['^MERV', 'Merval'], ccy: 'ARS' }, za: { index: ['^J203.JO', 'JSE All Share'], ccy: 'ZAR' }, eg: { index: ['^CASE30', 'EGX 30'], ccy: 'EGP' },
+  ke: { ccy: 'KES' }, cl: { ccy: 'CLP' }, co: { ccy: 'COP' }, my: { index: ['^KLSE', 'KLCI'], ccy: 'MYR' }, pk: { ccy: 'PKR' },
+  ie: { index: ['^ISEQ', 'ISEQ'], ccy: 'EUR' }, at: { index: ['^ATX', 'ATX'], ccy: 'EUR' }, be: { index: ['^BFX', 'BEL 20'], ccy: 'EUR' },
+  dk: { index: ['^OMXC25', 'OMXC25'], ccy: 'DKK' }, no: { index: ['OBX.OL', 'OBX'], ccy: 'NOK' }, fi: { index: ['^OMXH25', 'OMXH25'], ccy: 'EUR' },
+  nz: { index: ['^NZ50', 'NZX 50'], ccy: 'NZD' }, pt: { index: ['PSI20.LS', 'PSI'], ccy: 'EUR' },
+  ru: { ccy: 'RUB' }, ua: { ccy: 'UAH' }, cz: { ccy: 'CZK' }, hu: { ccy: 'HUF' }, ro: { ccy: 'RON' }, gr: { ccy: 'EUR' }, pe: { ccy: 'PEN' },
+  ma: { ccy: 'MAD' }, qa: { ccy: 'QAR' }, kw: { ccy: 'KWD' }, kz: { ccy: 'KZT' }, lk: { ccy: 'LKR' }, is: { ccy: 'ISK' }, uy: { ccy: 'UYU' }, np: { ccy: 'NPR' },
+};
+export interface Quote { sym: string; name: string; last: number; d1: number | null; m1: number | null }
+/** Yahoo chart (1 month of daily closes) -> last price, 1-day and 1-month change in %. */
+export function yahooQuote(j: any, sym: string, name: string): Quote | null {
+  const r = j?.chart?.result?.[0]; const c = ((r?.indicators?.quote?.[0]?.close ?? []) as (number | null)[]).filter((x): x is number => Number.isFinite(x as number));
+  const last = Number(r?.meta?.regularMarketPrice ?? c.at(-1)); if (!Number.isFinite(last)) return null;
+  const prev = c.length >= 2 ? c.at(-2)! : null, first = c[0] ?? null, pct = (a: number | null) => (a ? Math.round((last / a - 1) * 1000) / 10 : null);
+  return { sym, name, last, d1: pct(prev), m1: pct(first) };
 }
