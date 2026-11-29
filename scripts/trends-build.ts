@@ -8,7 +8,7 @@ import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends'
 import { ytTrending } from '../shared/globaltrends';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { APPROVAL_SERIES, POLL_PAGES, approvalOf, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
+import { APPROVAL_SERIES, POLL_PAGES, approvalOf, parseDbnomicsCci, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls, type Mood } from '../shared/mood';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -132,7 +132,15 @@ db = addNews(db, news, today);
   // OECD limits requests per address and GitHub runners share addresses: up to 4 tries a minute apart
   for (let i = 0; i < 4; i++) {
     try { for (const [cc, v] of Object.entries(parseOecdCci(await get('https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,4.1/.M.CCICP.IX._Z.AA.IX._Z.H?startPeriod=' + new Date(Date.now() - 200 * 86400_000).toISOString().slice(0, 7) + '&dimensionAtObservation=AllDimensions&format=csvfilewithlabels', 'text')))) put(cc, 'cci', v); break; }
-    catch (e) { if (i === 3) errors.push(`consumer confidence OECD: ${(e as Error).message}`); else { console.log(`OECD: ${(e as Error).message}, waiting a minute`); await sleep(60_000); } }
+    catch (e) {
+      if (i < 3) { console.log(`OECD: ${(e as Error).message}, waiting a minute`); await sleep(60_000); continue; }
+      // OECD refuses GitHub's servers: the DBnomics mirror of the same series (can be months behind; the month is shown)
+      try {
+        const fb = parseDbnomicsCci(await get('https://api.db.nomics.world/v22/series/OECD/DSD_STES@DF_CLI?dimensions=%7B%22MEASURE%22%3A%5B%22CCICP%22%5D%7D&observations=1&limit=100'));
+        for (const [cc, v] of Object.entries(fb)) if (!mood[cc]?.cci || mood[cc].cci!.period < v.period) put(cc, 'cci', v);
+        console.log(`consumer confidence: OECD refused, ${Object.keys(fb).length} countries from DBnomics`);
+      } catch (e2) { errors.push(`consumer confidence OECD: ${(e as Error).message}; DBnomics: ${(e2 as Error).message}`); }
+    }
   }
   try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
   catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { approvalOf, electionCountry, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
+import { approvalOf, electionCountry, parseDbnomicsCci, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
 
 const F = (f: string) => readFileSync(new URL(`./fixtures/mood/${f}`, import.meta.url), 'utf8');
 const approval = (s: string) => { const ev = parseKalshiEvents(JSON.parse(F(`kalshi-${s}.json`)))[0]; const b = kalshiBoard(ev, { group: 'Rates', series: s, name: s }); return approvalOf(ev, b.median ?? b.likeliest); };
@@ -33,6 +33,11 @@ describe('consumer confidence', () => {
     expect(Object.keys(o).sort()).toEqual(['de', 'gb', 'jp', 'pl', 'us']);
     expect(o.us).toMatchObject({ v: 96, period: '2026-10', src: 'OECD' });
   });
+  it('DBnomics mirror: latest value per country, aggregates and year-old series left out', () => {
+    const d = parseDbnomicsCci(JSON.parse(F('dbnomics-cci.json')), Date.parse('2026-11-28'));
+    expect(Object.keys(d).sort()).toEqual(['gb', 'jp', 'mx', 'us']); // OECD total has no country; Russia stopped in 2023
+    expect(d.us).toMatchObject({ v: 95.6, period: '2026-05', src: 'OECD' });
+  });
   it('Eurostat: net balance per country, Greece is EL, aggregates left out', () => {
     const e = parseEurostatCci(JSON.parse(F('eurostat.json')));
     expect(e.gr).toMatchObject({ v: -50.5, period: '2026-11' });
@@ -51,6 +56,7 @@ describe('election odds from Polymarket', () => {
   it('maps titles to countries', () => expect(evs.map((e) => electionCountry(e.title))).toEqual(['fr', 'es', 'il', 'us']));
   it('takes the leading outcome by its Yes price', () => {
     expect(electionOf(evs[1])).toMatchObject({ leader: 'Alberto Núñez Feijóo', p: 0.885 });
+    expect(electionOf({ title: 'French presidential odds runner-up on December 31?', markets: [{ outcomes: '["Yes","No"]', outcomePrices: '["0.8","0.2"]' }] })).toBeNull();
     expect(electionOf(JSON.parse(F('pm-ballot.json')))).toBeNull(); // "who will be on the ballot": many can be true
     expect(electionOf(evs[0])!.url).toBe('https://polymarket.com/event/next-french-presidential-election');
   });
