@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { approvalOf, electionCountry, parseDbnomicsCci, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
+import { approvalOf, electionCountry, parseDbnomicsCci, parseOwidTrust, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
 
 const F = (f: string) => readFileSync(new URL(`./fixtures/mood/${f}`, import.meta.url), 'utf8');
 const approval = (s: string) => { const ev = parseKalshiEvents(JSON.parse(F(`kalshi-${s}.json`)))[0]; const b = kalshiBoard(ev, { group: 'Rates', series: s, name: s }); return approvalOf(ev, b.median ?? b.likeliest); };
@@ -24,7 +24,22 @@ describe('Wikipedia party polls', () => {
     expect(p.date).toBe('24–26 Nov 2026');
   });
   it('reads Japan', () => expect(parseWikiPolls(F('wiki-jp.html'), 'jp')!.parties.map((x) => x.name)).toContain('LDP'));
-  it('reports Australia as unreadable rather than guessing (grouped first-preference / two-party columns)', () => expect(parseWikiPolls(F('wiki-au.html'), 'au')).toBeNull());
+  it('reads Australia first-preference votes and leaves out the two-party-preferred columns', () => {
+    const p = parseWikiPolls(F('wiki-au.html'), 'au')!;
+    expect(p.parties.map((x) => x.name).sort()).toEqual(['ALP', 'Grn', 'Lib', 'Nat', 'ONP']);
+    expect(p.parties.filter((x) => x.name === 'ALP')).toHaveLength(1);
+  });
+  // headers stacked over rows, logo headers (Spain, Portugal), coalition / government totals (Italy, Finland, Norway)
+  it.each([
+    ['es', 'PP', ['PSOE', 'Vox']], ['pt', 'PS', ['CH', 'AD']], ['it', 'FdI', ['PD', 'M5S']],
+    ['fi', 'SDP', ['KOK', 'PS']], ['no', 'FrP', ['Ap', 'H']], ['dk', 'Social Democrats', ["Danish People's Party", 'Venstre']],
+  ])('reads %s', (cc, first, also) => {
+    const p = parseWikiPolls(F(`wiki-${cc}.html`), cc)!;
+    expect(p.parties[0].name).toBe(first);
+    for (const n of also) expect(p.parties.map((x) => x.name)).toContain(n);
+    expect(p.parties.some((x) => /^(gov|opp|csx|cdx|red|blue|lead|others?)\.?$/i.test(x.name))).toBe(false);
+    const sum = p.parties.reduce((a, b) => a + b.pct, 0); expect(sum).toBeGreaterThan(70); expect(sum).toBeLessThan(110);
+  });
 });
 
 describe('consumer confidence', () => {
@@ -37,6 +52,12 @@ describe('consumer confidence', () => {
     const d = parseDbnomicsCci(JSON.parse(F('dbnomics-cci.json')), Date.parse('2026-11-28'));
     expect(Object.keys(d).sort()).toEqual(['gb', 'jp', 'mx', 'us']); // OECD total has no country; Russia stopped in 2023
     expect(d.us).toMatchObject({ v: 95.6, period: '2026-05', src: 'OECD' });
+  });
+  it('trust in government (OECD via Our World in Data): latest year per country, newly mapped countries included', () => {
+    const t = parseOwidTrust(F('owid-trust.csv'));
+    expect(Object.keys(t).length).toBeGreaterThanOrEqual(45);
+    expect(t.ar).toMatchObject({ v: 34, year: 2024 });
+    expect(Object.values(t).every((x) => x.v >= 0 && x.v <= 100)).toBe(true);
   });
   it('Eurostat: net balance per country, Greece is EL, aggregates left out', () => {
     const e = parseEurostatCci(JSON.parse(F('eurostat.json')));

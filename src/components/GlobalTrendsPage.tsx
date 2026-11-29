@@ -90,11 +90,12 @@ const pct0 = (p: number) => (p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.r
 /** Public mood: consumer confidence, party polling average, leader approval (market-implied), election odds. */
 function MoodBox({ m }: { m: Mood | null }) {
   const poll = m?.poll && !('unreadable' in m.poll) ? m.poll : null;
-  const has = m && (m.cci || m.euCci || poll || m.approval?.length || m.elections?.length);
+  const has = m && (m.trust || m.cci || m.euCci || poll || m.approval?.length || m.elections?.length);
   return (
-    <div className="fi-box gtr-mood"><h5>Public mood <Info t="Consumer confidence: OECD (100 = the country's long-run average) and Eurostat (net balance, 0 = as many optimists as pessimists). Party polls: average of the latest polls on Wikipedia's opinion-polling page (unofficial collection). Approval: what Kalshi traders pay, not a poll. Elections: Polymarket odds. Not advice." /></h5>
+    <div className="fi-box gtr-mood"><h5>Public mood <Info t="Trust in government: share who say they have confidence in the national government (OECD, yearly). Consumer confidence: OECD (100 = the country's long-run average) and Eurostat (net balance, 0 = as many optimists as pessimists). Party polls: average of the latest polls on Wikipedia's opinion-polling page (unofficial collection). Approval: what Kalshi traders pay, not a poll. Elections: Polymarket odds. Not advice." /></h5>
       {!has ? <p className="small muted">{m?.poll ? 'Polls page could not be read cleanly this time.' : 'No mood data for this country yet (covers about 45 countries).'}</p> : <>
-        {(m!.cci || m!.euCci) && <div className="gtr-econ">
+        {(m!.trust || m!.cci || m!.euCci) && <div className="gtr-econ">
+          {m!.trust && <span className="small"><span className="muted">Trust in government</span> <b className="num">{m!.trust.v}%</b> <span className="muted">{m!.trust.year} · OECD</span></span>}
           {m!.cci && <span className="small"><span className="muted">Consumer confidence</span> <b className={`num ${m!.cci.v >= 100 ? 'up' : 'down'}`}>{m!.cci.v.toFixed(1)}</b> <span className="muted">{m!.cci.period} · OECD, 100 = normal</span></span>}
           {m!.euCci && <span className="small"><span className="muted">EU survey</span> <b className={`num ${m!.euCci.v >= 0 ? 'up' : 'down'}`}>{m!.euCci.v > 0 ? '+' : ''}{m!.euCci.v.toFixed(1)}</b> <span className="muted">{m!.euCci.period} · Eurostat, 0 = neutral</span></span>}
         </div>}

@@ -7,10 +7,11 @@ export interface Cci { v: number; period: string; src: 'OECD' | 'Eurostat'; base
 export interface Poll { page: string; date: string; polls: number; parties: { name: string; pct: number }[] }
 export interface Approval { leader: string; pct: string; src: string; url: string; closes: string }
 export interface Election { title: string; url: string; leader: string; p: number; vol: number }
-export interface Mood { cci?: Cci; euCci?: Cci; poll?: Poll | { page: string; unreadable: true }; approval?: Approval[]; elections?: Election[] }
+export interface Trust { v: number; year: number; src: string }
+export interface Mood { trust?: Trust; cci?: Cci; euCci?: Cci; poll?: Poll | { page: string; unreadable: true }; approval?: Approval[]; elections?: Election[] }
 
 // OECD reference areas are 3-letter codes: the ones we collect
-const ISO3: Record<string, string> = { USA: 'us', GBR: 'gb', CAN: 'ca', DEU: 'de', FRA: 'fr', JPN: 'jp', KOR: 'kr', CHN: 'cn', IND: 'in', BRA: 'br', MEX: 'mx', IDN: 'id', AUS: 'au', ITA: 'it', ESP: 'es', NLD: 'nl', SWE: 'se', CHE: 'ch', POL: 'pl', TUR: 'tr', ISR: 'il', ZAF: 'za', CHL: 'cl', COL: 'co', IRL: 'ie', AUT: 'at', BEL: 'be', DNK: 'dk', FIN: 'fi', NZL: 'nz', PRT: 'pt', CZE: 'cz', GRC: 'gr', HUN: 'hu', LTU: 'lt', LVA: 'lv', LUX: 'lu', SVK: 'sk', SVN: 'si', CRI: 'cr', NOR: 'no', EST: 'ee', ISL: 'is' };
+const ISO3: Record<string, string> = { USA: 'us', GBR: 'gb', CAN: 'ca', DEU: 'de', FRA: 'fr', JPN: 'jp', KOR: 'kr', CHN: 'cn', IND: 'in', BRA: 'br', MEX: 'mx', IDN: 'id', AUS: 'au', ITA: 'it', ESP: 'es', NLD: 'nl', SWE: 'se', CHE: 'ch', POL: 'pl', TUR: 'tr', ISR: 'il', ZAF: 'za', CHL: 'cl', COL: 'co', IRL: 'ie', AUT: 'at', BEL: 'be', DNK: 'dk', FIN: 'fi', NZL: 'nz', PRT: 'pt', CZE: 'cz', GRC: 'gr', HUN: 'hu', LTU: 'lt', LVA: 'lv', LUX: 'lu', SVK: 'sk', SVN: 'si', CRI: 'cr', NOR: 'no', EST: 'ee', ISL: 'is', ARG: 'ar', BGR: 'bg', HRV: 'hr', PER: 'pe', ROU: 'ro', THA: 'th' };
 
 const csvRows = (csv: string) => { const lines = csv.trim().split(/\r?\n/); const head = lines[0].split(','); return lines.slice(1).map((l) => { const c = l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map((x) => x.replace(/,$/, '').replace(/^"|"$/g, '')) ?? []; return Object.fromEntries(head.map((h, i) => [h, c[i] ?? ''])); }); };
 /** OECD consumer confidence (CSV with labels): latest month per country. 100 = the country's long-run average. */
@@ -29,6 +30,16 @@ export function parseDbnomicsCci(j: any, now = Date.now()): Record<string, Cci> 
   for (const s of (j?.series?.docs ?? []) as any[]) {
     const cc = ISO3[s?.dimensions?.REF_AREA], ps: string[] = s?.period ?? [], vs: unknown[] = s?.value ?? [];
     for (let i = ps.length - 1; i >= 0; i--) { const v = Number(vs[i]); if (cc && Number.isFinite(v) && vs[i] !== 'NA') { if (ps[i] >= cutoff) out[cc] = { v: Math.round(v * 10) / 10, period: ps[i], src: 'OECD', base: '100 = long-run average (via DBnomics)' }; break; } }
+  }
+  return out;
+}
+/** Trust in the national government (share answering yes to "do you have confidence in national government?"), from the
+ *  OECD's Government at a Glance via Our World in Data: one CSV, yearly, about 47 countries. Latest year per country. */
+export function parseOwidTrust(csv: string): Record<string, Trust> {
+  const out: Record<string, Trust> = {};
+  for (const r of csvRows(csv)) {
+    const cc = ISO3[r.code], v = Number(r.trust_in_government), y = Number(r.year);
+    if (cc && Number.isFinite(v) && y && (!out[cc] || y > out[cc].year)) out[cc] = { v: Math.round(v), year: y, src: 'OECD via Our World in Data' };
   }
   return out;
 }
@@ -53,33 +64,53 @@ export const POLL_PAGES: Record<string, string> = {
   it: 'Opinion polling for the next Italian general election', nl: 'Opinion polling for the next Dutch general election',
   se: 'Opinion polling for the next Swedish general election', pl: 'Opinion polling for the next Polish parliamentary election',
   nz: 'Opinion polling for the next New Zealand general election', at: 'Opinion polling for the next Austrian legislative election',
-  dk: 'Opinion polling for the next Danish general election', no: 'Opinion polling for the next Norwegian parliamentary election',
+  dk: 'Opinion polling for the next Danish general election', no: '2029 Norwegian parliamentary election', // Norway's polls are in the election article
   ie: 'Opinion polling for the next Irish general election', pt: 'Opinion polling for the next Portuguese legislative election',
   jp: 'Opinion polling for the next Japanese general election', fi: 'Opinion polling for the next Finnish parliamentary election',
 };
-const txt = (h: string) => h.replace(/<sup[\s\S]*?<\/sup>/g, '').replace(/<[^>]+>/g, '').replace(/&#91;.*?&#93;/g, '').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#\d+;/g, '').replace(/\s+/g, ' ').trim();
-// whole words only: "Linke" (a German party) contains "link", "Ref" is Reform UK
-const NOT_PARTY = /\b(date|fieldwork|conducted|polls?|pollster|polling|firm|client|area|sample|size|method|mode|link|lead|margin|others?|abs|undecided|turnout|source)\b|sample|don.t know|und\.|no ans|^\s*$|^#$/i;
+const txt = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<sup[\s\S]*?<\/sup>/g, '').replace(/<[^>]+>/g, '').replace(/&#91;.*?&#93;/g, '').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#\d+;/g, '').replace(/\s+/g, ' ').trim();
+/** A header cell's name: its text, else a party logo's link title or image alt (Spain, Portugal use logos). */
+const label = (c: string) => (txt(c) || (/<a [^>]*title="([^"]+)"/.exec(c)?.[1] ?? /<img [^>]*alt="([^"]+)"/.exec(c)?.[1] ?? '')).replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s*\([^)]*\)$/, '').trim(); // "Venstre (Denmark)" -> "Venstre"
+/** A vote share: the first line of the cell only (seat projections follow a line break), a plain number, else NaN. */
+const share = (c: string) => { const m = /^(\d{1,2}(?:[.,]\d+)?)\s*%?$/.exec(txt(c.replace(/<br\s*\/?>[\s\S]*$/, ''))); return m ? Number(m[1].replace(',', '.')) : NaN; };
+// whole words only: "Linke" (a German party) contains "link", "Ref" is Reform UK ("Ref." is a references column)
+const NOT_PARTY = /\b(date|dates|fieldwork|conducted|updated|polls?|pollster|polling|firm|client|area|sample|size|method|mode|link|lead|margin|others?|abs|undecided|turnout|source|resp)\b|\bref\.|sample|don.t know|und\.|no ans|^\s*$|^#$|^o$/i;
+// totals of several parties (government / opposition, coalitions, blocs): not one party
+const BLOC = /^(gov\.?|govt\.?|opp\.?|csx|cdx|red|blue|bloc|majority|left|right|centre)$|coalition|bloc|majority|seats|two.party|2pp|tpp/i;
+/** The table as a grid: colspan and rowspan cells repeated into every slot they cover. */
+function grid(rows: string[]): string[][] {
+  const g: string[][] = [];
+  rows.forEach((r, ri) => {
+    const row = (g[ri] ??= []); let c = 0;
+    for (const cell of r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) ?? []) {
+      while (row[c] !== undefined) c++;
+      const cs = Math.min(30, +(/colspan="?(\d+)/.exec(cell)?.[1] ?? 1)), rs = Math.min(30, +(/rowspan="?(\d+)/.exec(cell)?.[1] ?? 1));
+      for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) (g[ri + y] ??= [])[c + x] = cell;
+      c += cs;
+    }
+  });
+  return g;
+}
 /** The average of the latest polls (up to 8) from the first table on the page that reads cleanly: a date column, three
- *  or more party columns, rows that line up with the header, and party shares that add to roughly 100. Else null. */
+ *  or more party columns, rows that line up with the header, and party shares that add to roughly 100. Else null.
+ *  Handles headers stacked over several rows (the lowest named cell names the column), logo headers, and leaves out
+ *  totals of several parties. */
 export function parseWikiPolls(html: string, page: string): Poll | null {
   for (const t of html.match(/<table class="wikitable[\s\S]*?<\/table>/g) ?? []) {
-    const rows = t.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? [];
-    const headRow = rows.find((r) => /<th/.test(r) && !/<td/.test(r)); if (!headRow) continue;
-    if (/colspan="?[2-9]/.test(headRow)) continue; // grouped columns (e.g. first preferences vs two-party): not one column per party
-    const head = (headRow.match(/<th[^>]*>[\s\S]*?<\/th>/g) ?? []).map(txt);
-    const dateCol = head.findIndex((h) => /date|fieldwork|conducted/i.test(h));
-    const parties = head.map((h, i) => ({ h, i })).filter(({ h, i }) => i !== dateCol && h.length <= 14 && !NOT_PARTY.test(h));
+    const rows = (t.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []).slice(0, 60);
+    const nHead = rows.findIndex((r) => /<td/.test(r)); if (nHead < 1) continue;
+    const g = grid(rows), width = Math.max(...g.slice(0, nHead).map((r) => r.length));
+    const head = Array.from({ length: width }, (_, c) => { for (let y = nHead - 1; y >= 0; y--) { const l = g[y]?.[c] ? label(g[y][c]) : ''; if (l) return l; } return ''; });
+    const group = Array.from({ length: width }, (_, c) => (nHead > 1 && g[0]?.[c] ? label(g[0][c]) : ''));
+    const dateCol = head.findIndex((h) => /date|fieldwork|conducted|updated/i.test(h));
+    const parties = head.map((h, i) => ({ h, i })).filter(({ h, i }) => i !== dateCol && h.length <= 40 && !NOT_PARTY.test(h) && !BLOC.test(h) && !BLOC.test(group[i]) && head.indexOf(h) === i);
     if (dateCol < 0 || parties.length < 3) continue;
     const data: { date: string; vals: number[] }[] = [];
-    for (const r of rows) {
-      if (r === headRow || /colspan="?[2-9]/.test(r)) continue;
-      const cells = (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) ?? []).map(txt);
-      if (cells.length !== head.length) continue;
-      const vals = parties.map(({ i }) => Number(cells[i].replace('%', '').replace(',', '.')));
+    for (let y = nHead; y < g.length && data.length < 8; y++) {
+      const cells = g[y]; if (!cells || /<th/.test(cells[dateCol] ?? '<th')) continue;
+      const vals = parties.map(({ i }) => (cells[i] && cells[i] !== cells[i - 1] ? share(cells[i]) : NaN));
       if (vals.filter((v) => Number.isFinite(v)).length < 3) continue;
-      data.push({ date: cells[dateCol], vals });
-      if (data.length >= 8) break;
+      data.push({ date: txt(cells[dateCol]), vals });
     }
     if (data.length < 3) continue;
     const avg = parties.map((p, k) => { const xs = data.map((d) => d.vals[k]).filter((v) => Number.isFinite(v)); return { name: p.h, pct: xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : NaN }; }).filter((p) => Number.isFinite(p.pct) && p.pct >= 0.5);

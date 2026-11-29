@@ -413,8 +413,12 @@ export interface Charts {
   timelines: { nights: string[]; of: number[]; items: { id: string; name: string; src: Src; pts: number[] }[] };
   /** OECD consumer confidence per country, latest month (100 = that country's long-run average) */
   mood: { cc: string; name: string; v: number; period: string }[];
+  /** trust in the national government, % (OECD via Our World in Data, latest year) */
+  trust: { cc: string; name: string; v: number; year: number }[];
 }
 
+// countries with mood data but no trend charts of their own (e.g. Croatia): the standard English name
+const ccName = (cc: string) => { const n = placeName(cc); if (n !== cc) return n; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc.toUpperCase()) ?? cc; } catch { return cc; } };
 export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
   const recs = Object.values(db.items), updated = db.updated;
   const local = new Map<string, number>(), bans = new Map<string, number>();
@@ -464,7 +468,8 @@ export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
   return { map, mix: { cats: [...cats, ...(mixRegions.some((x) => x.n.Other) ? ['Other'] : [])], regions: mixRegions, coverage: apps ? Math.round((withG / apps) * 100) : 0 },
     money: { industries: [...inds, ...(cos.some((r) => !inds.includes(r.industry || 'Not stated')) ? ['Other'] : [])], weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, v })) },
     timelines: { nights, of, items: tl },
-    mood: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.cci ? [{ cc, name: placeName(cc), v: m.cci.v, period: m.cci.period }] : [])).sort((a, b) => b.v - a.v) };
+    mood: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.cci ? [{ cc, name: ccName(cc), v: m.cci.v, period: m.cci.period }] : [])).sort((a, b) => b.v - a.v),
+    trust: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.trust ? [{ cc, name: ccName(cc), v: m.trust.v, year: m.trust.year }] : [])).sort((a, b) => b.v - a.v) };
 }
 
 // ---------- country view: economy, market, holidays (Global trends part 2, step 2) ----------

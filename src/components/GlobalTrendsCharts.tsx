@@ -141,6 +141,22 @@ function MoodChart({ mood, onPick }: { mood: Charts['mood']; onPick: (cc: string
   );
 }
 
+/** Trust in the national government, % of people (OECD, latest year): one series, so one colour and no legend. */
+function TrustChart({ trust, onPick }: { trust: Charts['trust']; onPick: (cc: string) => void }) {
+  if (!trust?.length) return null;
+  return (
+    <div className="gtc-card">
+      <div className="gtc-h"><b>Trust in national government</b><span className="small muted">% who say they have confidence in it · OECD via Our World in Data, latest year · click a country to open it</span></div>
+      <ul className="gtc-mood">{trust.map((r) => (
+        <li key={r.cc} title={`${r.name}: ${r.v}% (${r.year})`} onClick={() => onPick(r.cc)}>
+          <span className="small gtc-mn">{r.name}</span>
+          <span className="gtc-mb gtc-tb"><i className="gtc-c c1 pos" style={{ width: `${Math.max(1, r.v)}%`, left: 0 }} /></span>
+          <span className="small num">{r.v}%</span>
+        </li>))}</ul>
+    </div>
+  );
+}
+
 export function GlobalTrendsCharts({ charts, warm, onPick }: { charts: Charts; warm: boolean; onPick: (cc: string) => void }) {
   return (
     <div className="gtc">
@@ -148,6 +164,7 @@ export function GlobalTrendsCharts({ charts, warm, onPick }: { charts: Charts; w
       <div className="gtr-two"><Mix mix={charts.mix} /><Money money={charts.money} /></div>
       <Timelines t={charts.timelines} />
       <MoodChart mood={charts.mood} onPick={onPick} />
+      <TrustChart trust={charts.trust} onPick={onPick} />
     </div>
   );
 }
