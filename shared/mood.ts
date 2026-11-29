@@ -5,7 +5,7 @@
 
 export interface Cci { v: number; period: string; src: 'OECD' | 'Eurostat'; base: string }
 export interface Poll { page: string; date: string; polls: number; parties: { name: string; pct: number }[] }
-export interface Approval { leader: string; pct: string; src: string; url: string; closes: string }
+export interface Approval { leader: string; pct: string; src: string; url: string; closes: string; net?: number; polls?: number }
 export interface Election { title: string; url: string; leader: string; p: number; vol: number }
 export interface Trust { v: number; year: number; src: string }
 export interface Mood { trust?: Trust; cci?: Cci; euCci?: Cci; poll?: Poll | { page: string; unreadable: true }; approval?: Approval[]; elections?: Election[] }
@@ -65,7 +65,8 @@ export const POLL_PAGES: Record<string, string> = {
   se: 'Opinion polling for the next Swedish general election', pl: 'Opinion polling for the next Polish parliamentary election',
   nz: 'Opinion polling for the next New Zealand general election', at: 'Opinion polling for the next Austrian legislative election',
   dk: 'Opinion polling for the next Danish general election', no: '2029 Norwegian parliamentary election', // Norway's polls are in the election article
-  ie: 'Opinion polling for the next Irish general election', pt: 'Opinion polling for the next Portuguese legislative election',
+  ie: 'Opinion polling for the next Irish general election', kr: 'Opinion polling for the next South Korean legislative election',
+  in: 'Opinion polling for the next Indian general election', pt: 'Opinion polling for the next Portuguese legislative election',
   jp: 'Opinion polling for the next Japanese general election', fi: 'Opinion polling for the next Finnish parliamentary election',
 };
 const txt = (h: string) => h.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<sup[\s\S]*?<\/sup>/g, '').replace(/<[^>]+>/g, '').replace(/&#91;.*?&#93;/g, '').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#\d+;/g, '').replace(/\s+/g, ' ').trim();
@@ -74,9 +75,11 @@ const label = (c: string) => (txt(c) || (/<a [^>]*title="([^"]+)"/.exec(c)?.[1] 
 /** A vote share: the first line of the cell only (seat projections follow a line break), a plain number, else NaN. */
 const share = (c: string) => { const m = /^(\d{1,2}(?:[.,]\d+)?)\s*%?$/.exec(txt(c.replace(/<br\s*\/?>[\s\S]*$/, ''))); return m ? Number(m[1].replace(',', '.')) : NaN; };
 // whole words only: "Linke" (a German party) contains "link", "Ref" is Reform UK ("Ref." is a references column)
-const NOT_PARTY = /\b(date|dates|fieldwork|conducted|updated|polls?|pollster|polling|firm|client|area|sample|size|method|mode|link|lead|margin|others?|abs|undecided|turnout|source|resp)\b|\bref\.|sample|don.t know|und\.|no ans|^\s*$|^#$|^o$/i;
+const NOT_PARTY = /\b(date|dates|fieldwork|conducted|updated|polls?|pollster|polling|firm|client|area|sample|size|method|mode|link|lead|margin|others?|abs|undecided|turnout|source|resp|unsure)\b|\bref\.|sample|don.t know|und\.|no ans|^\s*$|^#$|^o$/i;
 // totals of several parties (government / opposition, coalitions, blocs): not one party
 const BLOC = /^(gov\.?|govt\.?|opp\.?|csx|cdx|red|blue|bloc|majority|left|right|centre)$|coalition|bloc|majority|seats|two.party|2pp|tpp/i;
+/** A row with a filled-in normal cell (header rows can hold empty <td>s, as India's does). */
+const isDataRow = (r: string) => (r.match(/<td[^>]*>[\s\S]*?<\/td>/g) ?? []).some((c) => txt(c) !== '');
 /** The table as a grid: colspan and rowspan cells repeated into every slot they cover. */
 function grid(rows: string[]): string[][] {
   const g: string[][] = [];
@@ -95,28 +98,75 @@ function grid(rows: string[]): string[][] {
  *  or more party columns, rows that line up with the header, and party shares that add to roughly 100. Else null.
  *  Handles headers stacked over several rows (the lowest named cell names the column), logo headers, and leaves out
  *  totals of several parties. */
-export function parseWikiPolls(html: string, page: string): Poll | null {
+export function parseWikiPolls(html: string, page: string, minParties = 3): Poll | null {
   for (const t of html.match(/<table class="wikitable[\s\S]*?<\/table>/g) ?? []) {
     const rows = (t.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []).slice(0, 60);
-    const nHead = rows.findIndex((r) => /<td/.test(r)); if (nHead < 1) continue;
+    const nHead = rows.findIndex(isDataRow); if (nHead < 1) continue;
     const g = grid(rows), width = Math.max(...g.slice(0, nHead).map((r) => r.length));
     const head = Array.from({ length: width }, (_, c) => { for (let y = nHead - 1; y >= 0; y--) { const l = g[y]?.[c] ? label(g[y][c]) : ''; if (l) return l; } return ''; });
     const group = Array.from({ length: width }, (_, c) => (nHead > 1 && g[0]?.[c] ? label(g[0][c]) : ''));
     const dateCol = head.findIndex((h) => /date|fieldwork|conducted|updated/i.test(h));
     const parties = head.map((h, i) => ({ h, i })).filter(({ h, i }) => i !== dateCol && h.length <= 40 && !NOT_PARTY.test(h) && !BLOC.test(h) && !BLOC.test(group[i]) && head.indexOf(h) === i);
-    if (dateCol < 0 || parties.length < 3) continue;
+    if (dateCol < 0 || parties.length < minParties) continue;
     const data: { date: string; vals: number[] }[] = [];
     for (let y = nHead; y < g.length && data.length < 8; y++) {
       const cells = g[y]; if (!cells || /<th/.test(cells[dateCol] ?? '<th')) continue;
       const vals = parties.map(({ i }) => (cells[i] && cells[i] !== cells[i - 1] ? share(cells[i]) : NaN));
-      if (vals.filter((v) => Number.isFinite(v)).length < 3) continue;
+      if (vals.filter((v) => Number.isFinite(v)).length < Math.min(3, minParties)) continue;
       data.push({ date: txt(cells[dateCol]), vals });
     }
     if (data.length < 3) continue;
     const avg = parties.map((p, k) => { const xs = data.map((d) => d.vals[k]).filter((v) => Number.isFinite(v)); return { name: p.h, pct: xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : NaN }; }).filter((p) => Number.isFinite(p.pct) && p.pct >= 0.5);
     const sum = avg.reduce((a, b) => a + b.pct, 0);
-    if (avg.length < 3 || sum < 70 || sum > 110) continue;
+    if (avg.length < minParties || sum < 70 || sum > 110) continue;
     return { page, date: data[0].date.replace(/([a-z])(\d{4})$/i, '$1 $2'), polls: data.length, parties: avg.sort((a, b) => b.pct - a.pct).slice(0, 8) };
+  }
+  return null;
+}
+
+/** Leader approval polls on Wikipedia, where Kalshi has no market. Pages that name a leader in their title, or tables
+ *  under a heading with the leader's name, are read the same way (see parseWikiApproval). Japan: cabinet approval. */
+export const APPROVAL_PAGES: Record<string, string> = {
+  gb: 'Leadership approval opinion polling for the next United Kingdom general election',
+  au: 'Leadership approval opinion polling for the next Australian federal election',
+  fr: 'Opinion polling on the Emmanuel Macron presidency', kr: 'Opinion polling on the Lee Jae Myung presidency',
+  jp: 'Opinion polling for the next Japanese general election',
+};
+/** Voting-intention pages that only list alliances (two plus "Others"): India's NDA vs INDIA. */
+export const POLL_MIN_TWO = new Set(['in']);
+const POS = /^(approve|approval|pos\.?|positive|favou?rable|satisfied)$/i, NEG = /^(disapprove|disapproval|neg\.?|negative|unfavou?rable|dissatisfied)$/i;
+const GENERIC = /^$|^\d{4}$|approv|rating|polling|opinion|contents|notes|references|leaders?$|party leaders|preferred/i;
+/** The first leader with approval numbers on the page: the average of the latest polls (up to 8) of the share approving
+ *  (or rating them positively), with the share disapproving. The leader's name is the column group above "Approve",
+ *  else the section heading above the table, else the name in the page title. Null when no table reads cleanly. */
+export function parseWikiApproval(html: string, page: string, now = Date.now()): Approval | null {
+  const fromTitle = /on the (.+?) (presidency|premiership|government|cabinet)/i.exec(page)?.[1] ?? '';
+  const parts = html.split(/(<table class="wikitable[\s\S]*?<\/table>)/);
+  let heading = '';
+  for (const part of parts) {
+    if (!part.startsWith('<table class="wikitable')) { const hs = part.match(/<h[2-4][^>]*>[\s\S]*?<\/h[2-4]>/g); for (const x of hs ?? []) { const t = txt(x); if (!GENERIC.test(t)) heading = t; } continue; } // Japan: "Sanae Takaichi" > "2026"
+    const rows = (part.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []).slice(0, 60);
+    const nHead = rows.findIndex(isDataRow); if (nHead < 1) continue;
+    const g = grid(rows), width = Math.max(...g.slice(0, nHead).map((r) => r.length));
+    const sub = Array.from({ length: width }, (_, c) => { for (let y = nHead - 1; y >= 0; y--) { const l = g[y]?.[c] ? label(g[y][c]) : ''; if (l) return l; } return ''; });
+    const grp = Array.from({ length: width }, (_, c) => (g[0]?.[c] ? label(g[0][c]) : ''));
+    const dateCol = sub.findIndex((h) => /date|fieldwork|conducted/i.test(h)), pos = sub.findIndex((h) => POS.test(h));
+    if (dateCol < 0 || pos < 0) continue;
+    const neg = sub.findIndex((h, i) => NEG.test(h) && (grp[i] === grp[pos] || grp[pos] === sub[pos]));
+    const leader = [grp[pos] !== sub[pos] ? grp[pos] : '', fromTitle, heading].find((x) => x && !GENERIC.test(x)) ?? '';
+    if (!leader) continue;
+    const data: { date: string; p: number; n: number }[] = [];
+    for (let y = nHead; y < g.length && data.length < 8; y++) {
+      const cells = g[y]; if (!cells || !/\d/.test(txt(cells[dateCol] ?? ''))) continue;
+      const p = cells[pos] ? share(cells[pos]) : NaN; if (!Number.isFinite(p)) continue;
+      data.push({ date: txt(cells[dateCol]), p, n: neg >= 0 && cells[neg] ? share(cells[neg]) : NaN });
+    }
+    if (data.length < 2) continue;
+    // a page nobody has updated in months (France: last poll Nov 2025) is not the current mood
+    const yr = Number(/(\d{4})\s*$/.exec(data[0].date)?.[1]); if (yr && Date.UTC(yr, 11, 31) < now - 183 * 86400_000) continue;
+    const avg = (xs: number[]) => { const v = xs.filter(Number.isFinite); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : NaN; };
+    const ap = avg(data.map((d) => d.p)), dis = avg(data.map((d) => d.n));
+    return { leader, pct: `${ap}%`, net: Number.isFinite(dis) ? Math.round((ap - dis) * 10) / 10 : undefined, polls: data.length, src: 'Wikipedia polls', url: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.replace(/ /g, '_'))}`, closes: data[0].date.replace(/([a-z])(\d{4})$/i, '$1 $2') };
   }
   return null;
 }

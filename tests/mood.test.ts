@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseKalshiEvents } from '../shared/econodds';
 import { kalshiBoard } from '../shared/oddsboard';
-import { approvalOf, electionCountry, parseDbnomicsCci, parseOwidTrust, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
+import { APPROVAL_PAGES, approvalOf, electionCountry, parseWikiApproval, parseDbnomicsCci, parseOwidTrust, electionOf, parseEurostatCci, parseOecdCci, parseWikiPolls } from '../shared/mood';
 
 const F = (f: string) => readFileSync(new URL(`./fixtures/mood/${f}`, import.meta.url), 'utf8');
 const approval = (s: string) => { const ev = parseKalshiEvents(JSON.parse(F(`kalshi-${s}.json`)))[0]; const b = kalshiBoard(ev, { group: 'Rates', series: s, name: s }); return approvalOf(ev, b.median ?? b.likeliest); };
@@ -80,5 +80,26 @@ describe('election odds from Polymarket', () => {
     expect(electionOf({ title: 'French presidential odds runner-up on December 31?', markets: [{ outcomes: '["Yes","No"]', outcomePrices: '["0.8","0.2"]' }] })).toBeNull();
     expect(electionOf(JSON.parse(F('pm-ballot.json')))).toBeNull(); // "who will be on the ballot": many can be true
     expect(electionOf(evs[0])!.url).toBe('https://polymarket.com/event/next-french-presidential-election');
+  });
+});
+
+describe('leader approval from Wikipedia polls (saved 2026-11-29)', () => {
+  const now = Date.parse('2026-11-29');
+  const A = (cc: string) => parseWikiApproval(F(`approval-${cc}.html`), APPROVAL_PAGES[cc], now);
+  it('UK: leader named in the column group, positive / negative ratings', () => expect(A('gb')).toMatchObject({ leader: 'Andy Burnham', pct: '45.1%', net: 9.3, polls: 8, closes: '20–23 Nov' }));
+  it('Australia: skips the preferred-PM table, reads net satisfaction (dates are header cells)', () => expect(A('au')).toMatchObject({ leader: 'Albanese', pct: '34%', net: -23.3 }));
+  it('Korea: no name in the table, taken from the page title', () => expect(A('kr')).toMatchObject({ leader: 'Lee Jae Myung', pct: '41.8%', net: -12.9 }));
+  it('Japan: cabinet approval, leader from the section heading (not "2026")', () => expect(A('jp')).toMatchObject({ leader: 'Sanae Takaichi', pct: '51.3%', net: 18.9 }));
+  it('France: the page stopped in Nov 2025, so it is left out rather than shown as current', () => {
+    expect(A('fr')).toBeNull();
+    expect(parseWikiApproval(F('approval-fr.html'), APPROVAL_PAGES.fr, Date.parse('2026-01-15'))?.leader).toBe('Emmanuel Macron');
+  });
+});
+
+describe('more voting intention pages', () => {
+  it('South Korea (party support)', () => expect(parseWikiPolls(F('wiki-kr.html'), 'kr')!.parties.slice(0, 2).map((x) => x.name)).toEqual(['DPK', 'PPP']));
+  it('India: two alliances plus Others (header row with empty cells)', () => {
+    expect(parseWikiPolls(F('wiki-in.html'), 'in', 2)).toMatchObject({ date: 'August 2026', parties: [{ name: 'NDA' }, { name: 'INDIA' }] });
+    expect(parseWikiPolls(F('wiki-in.html'), 'in')).toBeNull(); // two parties only count where allowed
   });
 });

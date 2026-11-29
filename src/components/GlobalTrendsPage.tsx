@@ -92,7 +92,7 @@ function MoodBox({ m }: { m: Mood | null }) {
   const poll = m?.poll && !('unreadable' in m.poll) ? m.poll : null;
   const has = m && (m.trust || m.cci || m.euCci || poll || m.approval?.length || m.elections?.length);
   return (
-    <div className="fi-box gtr-mood"><h5>Public mood <Info t="Trust in government: share who say they have confidence in the national government (OECD, yearly). Consumer confidence: OECD (100 = the country's long-run average) and Eurostat (net balance, 0 = as many optimists as pessimists). Party polls: average of the latest polls on Wikipedia's opinion-polling page (unofficial collection). Approval: what Kalshi traders pay, not a poll. Elections: Polymarket odds. Not advice." /></h5>
+    <div className="fi-box gtr-mood"><h5>Public mood <Info t="Trust in government: share who say they have confidence in the national government (OECD, yearly). Consumer confidence: OECD (100 = the country's long-run average) and Eurostat (net balance, 0 = as many optimists as pessimists). Party polls: average of the latest polls on Wikipedia's opinion-polling page (unofficial collection). Approval: for the US and Mexico, what Kalshi traders pay (not a poll); elsewhere the average of the latest approval polls on Wikipedia (net = approve minus disapprove). Elections: Polymarket odds. Not advice." /></h5>
       {!has ? <p className="small muted">{m?.poll ? 'Polls page could not be read cleanly this time.' : 'No mood data for this country yet (covers about 45 countries).'}</p> : <>
         {(m!.trust || m!.cci || m!.euCci) && <div className="gtr-econ">
           {m!.trust && <span className="small"><span className="muted">Trust in government</span> <b className="num">{m!.trust.v}%</b> <span className="muted">{m!.trust.year} · OECD</span></span>}
@@ -102,7 +102,9 @@ function MoodBox({ m }: { m: Mood | null }) {
         {poll && <div className="gtr-poll"><span className="small muted">Voting intention polls, average of {poll.polls} (latest {poll.date})</span>
           <ul>{poll.parties.slice(0, 6).map((p) => <li key={p.name}><span className="small gtr-pn">{p.name}</span><span className="ob-bar"><i style={{ width: `${Math.min(100, p.pct * 2)}%` }} /></span><span className="small num">{p.pct.toFixed(1)}%</span></li>)}</ul>
           <a className="small" href={`https://en.wikipedia.org/wiki/${encodeURIComponent(poll.page.replace(/ /g, '_'))}`} target="_blank" rel="noreferrer noopener">Source: Wikipedia</a></div>}
-        {m!.approval?.map((a) => <p key={a.leader} className="small"><span className="muted">{a.leader} approval</span> <b className="num">{a.pct}</b> <span className="muted">· what traders expect on <a href={a.url} target="_blank" rel="noreferrer noopener">Kalshi</a> odds</span></p>)}
+        {m!.approval?.map((a) => a.src === 'Kalshi market'
+          ? <p key={a.leader} className="small"><span className="muted">{a.leader} approval</span> <b className="num">{a.pct}</b> <span className="muted">· what traders expect on <a href={a.url} target="_blank" rel="noreferrer noopener">Kalshi</a></span></p>
+          : <p key={a.leader} className="small"><span className="muted">{a.leader} approval</span> <b className="num">{a.pct}</b>{a.net != null && <span className={`num ${a.net >= 0 ? 'up' : 'down'}`}> net {a.net > 0 ? '+' : ''}{a.net}</span>} <span className="muted">· average of {a.polls} polls, latest {a.closes} · <a href={a.url} target="_blank" rel="noreferrer noopener">Wikipedia</a></span></p>)}
         {m!.elections?.length ? <ul className="gtr-news">{m!.elections.map((e) => <li key={e.url}><a href={e.url} target="_blank" rel="noreferrer noopener">{e.title}</a><span className="small muted"> · leading: </span><b className="small">{e.leader} {pct0(e.p)}</b></li>)}</ul> : null}
       </>}
     </div>
