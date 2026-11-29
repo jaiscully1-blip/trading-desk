@@ -123,12 +123,31 @@ function Timelines({ t }: { t: Charts['timelines'] }) {
   );
 }
 
+/** Consumer confidence, OECD: bars from the 100 line (the country's long-run average), above in blue, below in orange. */
+function MoodChart({ mood, onPick }: { mood: Charts['mood']; onPick: (cc: string) => void }) {
+  if (!mood?.length) return null;
+  const span = Math.max(2, ...mood.map((r) => Math.abs(r.v - 100)));
+  return (
+    <div className="gtc-card">
+      <div className="gtc-h"><b>Consumer confidence</b><span className="small muted">OECD, latest month · 100 = that country's long-run average · click a country to open it</span></div>
+      <div className="gtc-legend small"><span><i className="gtc-c c1" />More upbeat than usual</span><span><i className="gtc-c c2" />Gloomier than usual</span></div>
+      <ul className="gtc-mood">{mood.map((r) => { const d = r.v - 100, w = (Math.abs(d) / span) * 50; return (
+        <li key={r.cc} title={`${r.name}: ${r.v.toFixed(1)} (${r.period})`} onClick={() => onPick(r.cc)}>
+          <span className="small gtc-mn">{r.name}</span>
+          <span className="gtc-mb"><i className={`gtc-c ${d >= 0 ? 'c1 pos' : 'c2 neg'}`} style={{ width: `${Math.max(0.5, w)}%`, [d >= 0 ? 'left' : 'right']: '50%' }} /></span>
+          <span className="small num">{r.v.toFixed(1)}</span>
+        </li>); })}</ul>
+    </div>
+  );
+}
+
 export function GlobalTrendsCharts({ charts, warm, onPick }: { charts: Charts; warm: boolean; onPick: (cc: string) => void }) {
   return (
     <div className="gtc">
       <WorldMap map={charts.map} warm={warm} onPick={onPick} />
       <div className="gtr-two"><Mix mix={charts.mix} /><Money money={charts.money} /></div>
       <Timelines t={charts.timelines} />
+      <MoodChart mood={charts.mood} onPick={onPick} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COUNTRIES, ECON, REGIONS, SRC_LABEL, placeName, type CountrySum, type Econ, type Holiday, type Quote, type Row, type Src, type TrendSummary } from '../../shared/globaltrends';
 import { usePersisted } from '../lib/store';
 import { GlobalTrendsCharts } from './GlobalTrendsCharts';
+import type { Mood } from '../../shared/mood';
 import { getDeskJson } from './PatentsSection';
 import { Fresh, Seg } from './common';
 
@@ -63,7 +64,7 @@ function Bans() {
 }
 
 type Mkt = { index: Quote | null; fx: Quote | null; ccy: string | null };
-type Extra = { econ: Econ | null; holidays: Holiday[] | null; market: Mkt | null };
+type Extra = { econ: Econ | null; holidays: Holiday[] | null; mood: Mood | null; market: Mkt | null };
 const chg = (v: number | null) => (v == null ? '' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
 const econFmt = (v: number, unit: string) => (unit === '%' ? `${v.toFixed(1)}%` : unit === '$' ? `$${Math.round(v).toLocaleString('en-US')}` : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : Math.round(v).toLocaleString('en-US'));
 
@@ -80,6 +81,29 @@ function Snapshot({ x }: { x: Extra }) {
         {e ? <div className="gtr-econ">{ECON.filter((k) => e[k.key]).map((k) => <span key={k.key} className="small" title={`${k.label}, ${e[k.key].year}`}><span className="muted">{k.label}</span> <b className="num">{econFmt(e[k.key].v, k.unit)}</b> <span className="muted">{e[k.key].year}</span></span>)}</div> : <p className="small muted">Fills in on the next collection.</p>}</div>
       <div className="fi-box"><h5>Public holidays, next 60 days <Info t="Nager.Date public holiday calendar: markets and app charts often move around holidays." /></h5>
         {x.holidays == null ? <p className="small muted">Fills in on the next collection (not every country is covered).</p> : x.holidays.length ? <ul className="gtr-news">{x.holidays.slice(0, 6).map((h) => <li key={h.date + h.name}><span className="num">{day(h.date)}</span> {h.name}{h.local && h.local !== h.name && <span className="muted small"> · {h.local}</span>}</li>)}</ul> : <p className="small muted">None in the next 60 days.</p>}</div>
+      <MoodBox m={x.mood} />
+    </div>
+  );
+}
+
+const pct0 = (p: number) => (p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+/** Public mood: consumer confidence, party polling average, leader approval (market-implied), election odds. */
+function MoodBox({ m }: { m: Mood | null }) {
+  const poll = m?.poll && !('unreadable' in m.poll) ? m.poll : null;
+  const has = m && (m.cci || m.euCci || poll || m.approval?.length || m.elections?.length);
+  return (
+    <div className="fi-box gtr-mood"><h5>Public mood <Info t="Consumer confidence: OECD (100 = the country's long-run average) and Eurostat (net balance, 0 = as many optimists as pessimists). Party polls: average of the latest polls on Wikipedia's opinion-polling page (unofficial collection). Approval: what Kalshi traders pay, not a poll. Elections: Polymarket odds. Not advice." /></h5>
+      {!has ? <p className="small muted">{m?.poll ? 'Polls page could not be read cleanly this time.' : 'No mood data for this country yet (covers about 45 countries).'}</p> : <>
+        {(m!.cci || m!.euCci) && <div className="gtr-econ">
+          {m!.cci && <span className="small"><span className="muted">Consumer confidence</span> <b className={`num ${m!.cci.v >= 100 ? 'up' : 'down'}`}>{m!.cci.v.toFixed(1)}</b> <span className="muted">{m!.cci.period} · OECD, 100 = normal</span></span>}
+          {m!.euCci && <span className="small"><span className="muted">EU survey</span> <b className={`num ${m!.euCci.v >= 0 ? 'up' : 'down'}`}>{m!.euCci.v > 0 ? '+' : ''}{m!.euCci.v.toFixed(1)}</b> <span className="muted">{m!.euCci.period} · Eurostat, 0 = neutral</span></span>}
+        </div>}
+        {poll && <div className="gtr-poll"><span className="small muted">Party polls, average of {poll.polls} (latest {poll.date})</span>
+          <ul>{poll.parties.slice(0, 6).map((p) => <li key={p.name}><span className="small gtr-pn">{p.name}</span><span className="ob-bar"><i style={{ width: `${Math.min(100, p.pct * 2)}%` }} /></span><span className="small num">{p.pct.toFixed(1)}%</span></li>)}</ul>
+          <a className="small" href={`https://en.wikipedia.org/wiki/${encodeURIComponent(poll.page.replace(/ /g, '_'))}`} target="_blank" rel="noreferrer noopener">Source: Wikipedia</a></div>}
+        {m!.approval?.map((a) => <p key={a.leader} className="small"><span className="muted">{a.leader} approval</span> <b className="num">{a.pct}</b> <span className="muted">· what traders expect on <a href={a.url} target="_blank" rel="noreferrer noopener">Kalshi</a> odds</span></p>)}
+        {m!.elections?.length ? <ul className="gtr-news">{m!.elections.map((e) => <li key={e.url}><a href={e.url} target="_blank" rel="noreferrer noopener">{e.title}</a><span className="small muted"> · leading: </span><b className="small">{e.leader} {pct0(e.p)}</b></li>)}</ul> : null}
+      </>}
     </div>
   );
 }
@@ -94,7 +118,7 @@ function Country({ cc, warm, jump }: { cc: string; warm: boolean; jump: number }
   useEffect(() => {
     setC(null); setErr(''); setExtra(null);
     getDeskJson<{ country?: CountrySum; error?: string } & Extra>(`/api/research?fn=trends&cc=${cc}`)
-      .then((j) => { if (j.country) { setC(j.country); setExtra({ econ: j.econ, holidays: j.holidays, market: j.market }); } else setErr(j.error ?? 'Not available'); })
+      .then((j) => { if (j.country) { setC(j.country); setExtra({ econ: j.econ, holidays: j.holidays, mood: j.mood, market: j.market }); } else setErr(j.error ?? 'Not available'); })
       .catch((e) => setErr((e as Error).message));
   }, [cc]);
   if (err) return <p className="small down" ref={top}>{err}</p>;

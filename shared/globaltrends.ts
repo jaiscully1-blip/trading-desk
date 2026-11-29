@@ -151,7 +151,7 @@ export function formdDoc(xml: string, meta: { adsh: string; cik: string; date: s
 export interface Seen { first: string; last: string; days: number; best: number; r: [string, number][] }
 export interface Rec { src: Src; id: string; name: string; by?: string; url?: string; note?: string; genre?: string; seen: Record<string, Seen> }
 export interface News { id: string; cc: string; title: string; url: string; source: string; date: string; kind: 'ban' | 'recall' }
-export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[]; econ?: Record<string, Econ>; holidays?: Record<string, Holiday[]> }
+export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[]; econ?: Record<string, Econ>; holidays?: Record<string, Holiday[]>; mood?: Record<string, import('./mood').Mood> }
 export const emptyDb = (): TrendDb => ({ v: 1, updated: '', nights: [], items: {}, raises: [], errors: [] });
 
 /** Add one night's lists. A thing seen again on a new night extends its record; its last 30 ranks are kept per place. */
@@ -411,6 +411,8 @@ export interface Charts {
   /** how many countries' charts the most widespread things were on, collection by collection */
   /** pts = countries it charted in; of = countries collected that time (more were added in stacks), so the share is fair */
   timelines: { nights: string[]; of: number[]; items: { id: string; name: string; src: Src; pts: number[] }[] };
+  /** OECD consumer confidence per country, latest month (100 = that country's long-run average) */
+  mood: { cc: string; name: string; v: number; period: string }[];
 }
 
 export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
@@ -461,7 +463,8 @@ export function chartsData(db: TrendDb, countries: CountrySum[]): Charts {
     .map(({ r, pts }) => ({ id: r.id, name: r.name, src: r.src, pts }));
   return { map, mix: { cats: [...cats, ...(mixRegions.some((x) => x.n.Other) ? ['Other'] : [])], regions: mixRegions, coverage: apps ? Math.round((withG / apps) * 100) : 0 },
     money: { industries: [...inds, ...(cos.some((r) => !inds.includes(r.industry || 'Not stated')) ? ['Other'] : [])], weeks: [...weeks.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([week, v]) => ({ week, v })) },
-    timelines: { nights, of, items: tl } };
+    timelines: { nights, of, items: tl },
+    mood: Object.entries(db.mood ?? {}).flatMap(([cc, m]) => (m.cci ? [{ cc, name: placeName(cc), v: m.cci.v, period: m.cci.period }] : [])).sort((a, b) => b.v - a.v) };
 }
 
 // ---------- country view: economy, market, holidays (Global trends part 2, step 2) ----------
