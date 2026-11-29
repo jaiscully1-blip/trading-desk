@@ -204,3 +204,17 @@ describe('global trends: country snapshot', () => {
     expect(q.m1).not.toBeNull();
   });
 });
+
+describe('global trends: YouTube trending', () => {
+  it('reads videos.list (mostPopular) into ranked video entries for the country', async () => {
+    const { ytTrending } = await import('../shared/globaltrends');
+    // sample in YouTube Data API v3's documented videos.list shape (no key available outside GitHub)
+    const j = { kind: 'youtube#videoListResponse', items: [
+      { kind: 'youtube#video', id: 'abc123def45', snippet: { title: 'Big &amp; new trailer', channelTitle: 'Studio' }, statistics: { viewCount: '2450000' } },
+      { kind: 'youtube#video', id: 'zzz999yyy88', snippet: { title: 'Second', channelTitle: 'Ch' }, statistics: {} },
+    ] };
+    const v = ytTrending(j, 'kr');
+    expect(v[0]).toMatchObject({ src: 'video', where: 'kr', id: 'yt:abc123def45', name: 'Big & new trailer', rank: 1, by: 'Studio', url: 'https://www.youtube.com/watch?v=abc123def45', note: '2.5M views' });
+    expect(v[1].note).toBeUndefined();
+  });
+});

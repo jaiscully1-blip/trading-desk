@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpsc, fda } from '../shared/wmon';
 import { ECON, itunesGenres, parseNager, parseWb } from '../shared/globaltrends';
+import { ytTrending } from '../shared/globaltrends';
 import { BAN_FEEDS, COUNTRIES, WIKI_LANGS, addNews, addRaises, banUrl, gnewsItems, type News, appleTop, emptyDb, formdDoc, formdHits, ghRising, hfTrending, kworbTop, mergeNight, phFeed, prune, steamTop, wikiTop, type Item, type Raise, type TrendDb } from '../shared/globaltrends';
 
 const OUT = process.env.TRENDS_OUT ?? 'published/trends.json';
@@ -43,6 +44,18 @@ await pool(COUNTRIES.flatMap((c) => (['top-free', 'top-paid'] as const).map((fee
   tryAdd(`apps ${c.cc} ${feed}`, items, async () => appleTop(await get(`https://rss.marketingtools.apple.com/api/v2/${c.cc}/apps/${feed}/25/apps.json`), c.cc, feed === 'top-free' ? 'apps-free' : 'apps-paid')), 300);
 await pool(COUNTRIES.filter((c) => c.steam), 3, (c) => tryAdd(`steam ${c.cc}`, items, async () => steamTop(await get(`https://store.steampowered.com/api/featuredcategories?cc=${c.cc}&l=english`), c.cc)), 800);
 await pool(COUNTRIES.filter((c) => c.spotify), 2, (c) => tryAdd(`music ${c.cc}`, items, async () => kworbTop(await get(`https://kworb.net/spotify/country/${c.cc}_daily.html`, 'text'), c.cc)), 1500);
+// trending videos per country (YouTube Data API: free key, 1 quota unit a call; countries YouTube does not cover answer
+// 400 and are skipped quietly)
+const YT = process.env.YOUTUBE_API_KEY;
+if (!YT) errors.push('videos: YOUTUBE_API_KEY not set, skipped');
+else {
+  let unsupported = 0;
+  await pool(COUNTRIES, 4, async (c) => {
+    try { items.push(...ytTrending(await get(`https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&maxResults=25&regionCode=${c.cc.toUpperCase()}&key=${YT}`), c.cc)); }
+    catch (e) { if (/HTTP 400|HTTP 404/.test((e as Error).message)) unsupported++; else errors.push(`videos ${c.cc}: ${(e as Error).message}`); }
+  }, 250);
+  if (unsupported) console.log(`videos: ${unsupported} countries not covered by YouTube trending`);
+}
 // Wikipedia publishes a day's most-read list the next day: read yesterday's
 const [y, m, d] = yesterday.split('-');
 for (const lang of WIKI_LANGS) {
