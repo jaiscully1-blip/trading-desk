@@ -51,6 +51,7 @@ describe('election odds from Polymarket', () => {
   it('maps titles to countries', () => expect(evs.map((e) => electionCountry(e.title))).toEqual(['fr', 'es', 'il', 'us']));
   it('takes the leading outcome by its Yes price', () => {
     expect(electionOf(evs[1])).toMatchObject({ leader: 'Alberto Núñez Feijóo', p: 0.885 });
+    expect(electionOf(JSON.parse(F('pm-ballot.json')))).toBeNull(); // "who will be on the ballot": many can be true
     expect(electionOf(evs[0])!.url).toBe('https://polymarket.com/event/next-french-presidential-election');
   });
 });
