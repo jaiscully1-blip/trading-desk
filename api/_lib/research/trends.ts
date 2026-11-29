@@ -19,12 +19,12 @@ export async function trends(req: Request): Promise<Response> {
   const f = await trendsFile();
   if (!f?.updated) return json({ error: 'not-run-yet' });
   if (new URL(req.url).searchParams.get('part') === 'bans') {
-    const { val } = await cached(`trends:bans:${f.updated}:${f.nights.length}`, 3600, async () => { const x = summarize(f, 10, () => false); return { bans: x.bans, recalls: x.recalls }; });
+    const { val } = await cached(`trends:bans:${f.built ?? f.updated}:${f.nights.length}`, 3600, async () => { const x = summarize(f, 10, () => false); return { bans: x.bans, recalls: x.recalls }; });
     return json({ ...val, updated: f.updated }, { sMaxAge: 1800 });
   }
   if (cc) {
     if (!COUNTRIES.some((c) => c.cc === cc)) return json({ error: 'unknown country' }, { status: 400 });
-    const { val } = await cached(`trends:cc:${cc}:${f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, (x) => x === cc).countries.find((c) => c.cc === cc)!);
+    const { val } = await cached(`trends:cc:${cc}:${f.built ?? f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, (x) => x === cc).countries.find((c) => c.cc === cc)!);
     // the country's main stock index and its currency against the dollar, live from Yahoo (cached 15 minutes)
     const mk = MARKET[cc];
     const { val: market } = await cached(`trends:mkt:${cc}`, 900, async () => {
@@ -34,7 +34,7 @@ export async function trends(req: Request): Promise<Response> {
     });
     return json({ country: val, econ: f.econ?.[cc] ?? null, holidays: f.holidays?.[cc] ?? null, mood: f.mood?.[cc] ?? null, market, updated: f.updated }, { sMaxAge: 900 });
   }
-  const { val } = await cached(`trends:sum:${f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, () => false));
+  const { val } = await cached(`trends:sum:${f.built ?? f.updated}:${f.nights.length}`, 3600, async () => summarize(f, 10, () => false));
   const lite = { ...val, bans: [], recalls: [] }; // loaded with the Bans tab
   return json({ ...lite, errors: f.errors, source: 'Nightly from Apple app charts, Wikipedia (Wikimedia), Steam, Spotify charts via Kworb (unofficial), Hugging Face, GitHub, Product Hunt and SEC Form D' }, { sMaxAge: 1800 });
 }

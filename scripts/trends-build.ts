@@ -146,13 +146,20 @@ db = addNews(db, news, today);
   catch (e) { errors.push(`trust in government: ${(e as Error).message}`); }
   try { for (const [cc, v] of Object.entries(parseEurostatCci(await get('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ei_bsco_m?indic=BS-CSMCI&s_adj=SA&lastTimePeriod=2&format=JSON')))) put(cc, 'euCci', v); }
   catch (e) { errors.push(`consumer confidence Eurostat: ${(e as Error).message}`); }
-  for (const [cc, page] of Object.entries(POLL_PAGES)) {
-    try {
-      const j = await get(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1`, 'json', { 'user-agent': 'trade-desk-research/0.1 (personal research project)' });
-      if (j?.error) { errors.push(`polls ${cc}: page not found`); continue; }
-      put(cc, 'poll', parseWikiPolls(String(j?.parse?.text ?? ''), page) ?? { page, unreadable: true });
-    } catch (e) { errors.push(`polls ${cc}: ${(e as Error).message}`); }
-    await sleep(3000);
+  // Wikipedia sometimes stops answering for a while: pages that failed get a second pass after a 2-minute pause
+  let todo = Object.entries(POLL_PAGES);
+  for (let pass = 0; pass < 2 && todo.length; pass++) {
+    if (pass) { console.log(`polls: ${todo.length} pages to try again`); await sleep(120_000); }
+    const failed: typeof todo = [];
+    for (const [cc, page] of todo) {
+      try {
+        const j = await get(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&format=json&formatversion=2&redirects=1`, 'json', { 'user-agent': 'trade-desk-research/0.1 (personal research project)' });
+        if (j?.error) { errors.push(`polls ${cc}: page not found`); continue; }
+        put(cc, 'poll', parseWikiPolls(String(j?.parse?.text ?? ''), page) ?? { page, unreadable: true });
+      } catch (e) { if (pass) errors.push(`polls ${cc}: ${(e as Error).message}`); else failed.push([cc, page]); }
+      await sleep(3000);
+    }
+    todo = failed;
   }
   for (const a of APPROVAL_SERIES) {
     try {
@@ -207,6 +214,7 @@ db = prune(db, today);
 const cut30 = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
 for (const [k, r] of Object.entries(db.items)) if (r.src === 'wiki' && !Object.values(r.seen).some((s) => s.last >= cut30)) delete db.items[k];
 db.errors = errors.slice(0, 60);
+db.built = new Date().toISOString(); // a second run on the same day is a new version for the site's caches
 writeFileSync(OUT, JSON.stringify(db));
 console.log(`${today}: ${items.length} list entries, ${news.length} ban / recall headlines, ${Object.keys(db.items).length} records, ${raises.length} new raises (${raises.filter((r) => !r.fund).length} companies), ${errors.length} errors, ${(JSON.stringify(db).length / 1024).toFixed(0)} KB`);
 if (errors.length) console.log(errors.slice(0, 20).join('\n'));

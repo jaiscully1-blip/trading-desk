@@ -151,7 +151,7 @@ export function formdDoc(xml: string, meta: { adsh: string; cik: string; date: s
 export interface Seen { first: string; last: string; days: number; best: number; r: [string, number][] }
 export interface Rec { src: Src; id: string; name: string; by?: string; url?: string; note?: string; genre?: string; seen: Record<string, Seen> }
 export interface News { id: string; cc: string; title: string; url: string; source: string; date: string; kind: 'ban' | 'recall' }
-export interface TrendDb { v: 1; updated: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[]; econ?: Record<string, Econ>; holidays?: Record<string, Holiday[]>; mood?: Record<string, import('./mood').Mood> }
+export interface TrendDb { v: 1; updated: string; built?: string; nights: string[]; items: Record<string, Rec>; raises: Raise[]; errors: string[]; news?: News[]; econ?: Record<string, Econ>; holidays?: Record<string, Holiday[]>; mood?: Record<string, import('./mood').Mood> }
 export const emptyDb = (): TrendDb => ({ v: 1, updated: '', nights: [], items: {}, raises: [], errors: [] });
 
 /** Add one night's lists. A thing seen again on a new night extends its record; its last 30 ranks are kept per place. */
