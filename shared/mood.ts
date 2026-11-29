@@ -22,6 +22,16 @@ export function parseOecdCci(csv: string): Record<string, Cci> {
   }
   return out;
 }
+/** The same OECD series from the DBnomics mirror (used when OECD refuses the collector; the mirror can be months behind,
+ *  and the month is shown). Series older than a year are left out. */
+export function parseDbnomicsCci(j: any, now = Date.now()): Record<string, Cci> {
+  const out: Record<string, Cci> = {}, cutoff = new Date(now - 365 * 86400_000).toISOString().slice(0, 7);
+  for (const s of (j?.series?.docs ?? []) as any[]) {
+    const cc = ISO3[s?.dimensions?.REF_AREA], ps: string[] = s?.period ?? [], vs: unknown[] = s?.value ?? [];
+    for (let i = ps.length - 1; i >= 0; i--) { const v = Number(vs[i]); if (cc && Number.isFinite(v) && vs[i] !== 'NA') { if (ps[i] >= cutoff) out[cc] = { v: Math.round(v * 10) / 10, period: ps[i], src: 'OECD', base: '100 = long-run average (via DBnomics)' }; break; } }
+  }
+  return out;
+}
 /** Eurostat consumer confidence (JSON-stat, one month): net balance, 0 = as many optimists as pessimists. Greece is "EL". */
 export function parseEurostatCci(j: any): Record<string, Cci> {
   const out: Record<string, Cci> = {}, geo = j?.dimension?.geo?.category?.index ?? {}, times = Object.keys(j?.dimension?.time?.category?.index ?? {});
@@ -106,6 +116,7 @@ const arr = (v: unknown): string[] => { if (Array.isArray(v)) return v.map(Strin
 export function electionOf(e: any): Election | null {
   const ms = ((e?.markets ?? []) as any[]).filter((m) => !m.closed);
   // several outcomes that can all be true ("who will be on the ballot?") are not one race: left out
+  if (/\bodds\b/i.test(String(e?.title ?? ''))) return null; // markets about other markets' odds
   if (ms.length > 1) { const sum = ms.reduce((a, m) => { const n = arr(m.outcomes), p = arr(m.outcomePrices).map(Number), y = n.findIndex((x) => /^yes$/i.test(x)); return a + (p[y >= 0 ? y : 0] || 0); }, 0); if (sum > 1.3) return null; }
   const best = ms.map((m) => { const n = arr(m.outcomes), p = arr(m.outcomePrices).map(Number), yes = n.findIndex((x) => /^yes$/i.test(x)); return { name: String(m.groupItemTitle || n[0] || ''), p: p[yes >= 0 ? yes : 0] }; }).filter((x) => x.name && Number.isFinite(x.p)).sort((a, b) => b.p - a.p)[0];
   return best ? { title: String(e.title ?? ''), url: `https://polymarket.com/event/${e.slug}`, leader: best.name, p: best.p, vol: Number(e.volume24hr) || 0 } : null;
