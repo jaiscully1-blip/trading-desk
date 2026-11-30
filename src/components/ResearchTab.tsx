@@ -16,15 +16,38 @@ export const hasResearchDraft = () => draftOpen(load<Draft>(DRAFT, EMPTY)) || Ob
 
 const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+/** A saved note as plain text: the title (unless it is just the start of the note), the note, and its link. */
+export const noteText = (n: Pick<ResearchNote, 'title' | 'body' | 'url'>) => {
+  const body = n.body.trim(), title = n.title.trim();
+  return [title && !body.startsWith(title) ? title : '', body, n.url ?? ''].filter(Boolean).join('\n\n');
+};
+/** X's own compose window, filled in (X does not allow its post box inside other sites, so it opens as a small window). */
+export const xPostUrl = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+const X_FREE = 280; // characters per post on a free X account (links count as 23)
+const xLength = (text: string) => text.replace(/https?:\/\/\S+/g, 'x'.repeat(23)).length;
+function openX(text: string) {
+  const w = 560, h = 520, left = Math.max(0, window.screenX + (window.outerWidth - w) / 2), top = Math.max(0, window.screenY + (window.outerHeight - h) / 3);
+  const win = window.open(xPostUrl(text), 'x-post', `popup=yes,width=${w},height=${h},left=${left},top=${top}`);
+  if (win) win.opener = null; else window.open(xPostUrl(text), '_blank', 'noopener'); // pop-ups blocked: a new tab instead
+}
+
 function Note({ n, draft, setDraft }: { n: ResearchNote; draft: string | undefined; setDraft: (v: string | undefined) => void }) {
   const edit = draft !== undefined, body = draft ?? n.body;
+  const [copied, setCopied] = useState(false);
+  const text = noteText(n), len = xLength(text);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
   return (
     <article className="rs-note">
       <header><b>{n.title}</b><span className="small muted">{when(n.t)}{n.kind && n.kind !== 'My note' ? ` · ${n.kind}` : ''}{n.src ? ` · ${n.src}` : ''}</span></header>
       {edit ? <textarea value={body} onChange={(e) => setDraft(e.target.value)} rows={5} autoFocus /> : <p className="rs-body">{n.body}</p>}
       {n.url && <a className="small" href={n.url} target="_blank" rel="noreferrer noopener">{n.url.replace(/^https?:\/\//, '').slice(0, 70)} ↗</a>}
       <div className="rs-acts">
-        {edit ? <><button className="chip sm on" onClick={() => { updateResearch(n.id, { body }); setDraft(undefined); }}>Save</button><button className="chip sm" onClick={() => setDraft(undefined)}>Cancel</button>{body !== n.body && <span className="small muted">Unsaved changes are kept if you leave</span>}</> : <button className="chip sm" onClick={() => setDraft(n.body)}>Edit</button>}
+        {edit ? <><button className="chip sm on" onClick={() => { updateResearch(n.id, { body }); setDraft(undefined); }}>Save</button><button className="chip sm" onClick={() => setDraft(undefined)}>Cancel</button>{body !== n.body && <span className="small muted">Unsaved changes are kept if you leave</span>}</> : <>
+          <button className="chip sm" onClick={() => setDraft(n.body)}>Edit</button>
+          <button className="chip sm" onClick={copy}>{copied ? '✓ Copied' : 'Copy'}</button>
+          <button className="chip sm" onClick={() => openX(text)} title="Opens X's post window filled with this note; you review and post it there">Post to X</button>
+          {len > X_FREE && <span className="small muted">{len} characters: over X's {X_FREE} for free accounts</span>}
+        </>}
       </div>
     </article>
   );

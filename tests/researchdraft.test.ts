@@ -23,3 +23,14 @@ describe('research drafts', () => {
     expect(hasResearchDraft()).toBe(false);
   });
 });
+
+describe('sharing a saved note', () => {
+  it('copies title, note and link; skips a title that is just the start of the note', async () => {
+    const { noteText, xPostUrl } = await import('../src/components/ResearchTab');
+    expect(noteText({ title: 'week 11/30', body: 'monday - last trading day', url: undefined })).toBe('week 11/30\n\nmonday - last trading day');
+    expect(noteText({ title: 'monday - last', body: 'monday - last trading day', url: 'https://x.com/a' })).toBe('monday - last trading day\n\nhttps://x.com/a');
+    const u = new URL(xPostUrl('LLY puts -- 1288 gap & more'));
+    expect(u.origin + u.pathname).toBe('https://x.com/intent/post');
+    expect(u.searchParams.get('text')).toBe('LLY puts -- 1288 gap & more');
+  });
+});
