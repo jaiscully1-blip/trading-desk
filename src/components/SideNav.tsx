@@ -8,7 +8,7 @@ import { currentAccount, initials, isOwner, leave, makeOwner, verifyDeskPassword
 import { activeNav, copyGroups, moveGroup, movePage, renameGroup, resolveNav, type NavGroup, type NavLayout } from '../lib/navlayout';
 import { usePersisted } from '../lib/store';
 
-export type Page = 'morning' | 'home' | 'messages' | 'desk' | 'patterns' | 'company' | 'scanner' | 'map' | 'flows' | 'smart' | 'etfs' | 'gamma' | 'odds' | 'journal' | 'calendar' | 'status' | 'distress' | 'insiders' | 'credit' | 'mtf' | 'global' | 'news' | 'essay' | 'tesla' | 'altdata' | 'realecon' | 'plumbing' | 'policy' | 'learn' | 'crypto' | 'quant' | 'cmap' | 'weekly' | 'ai' | 'patents' | 'trends' | 'agencies';
+export type Page = 'morning' | 'goat' | 'home' | 'messages' | 'desk' | 'patterns' | 'company' | 'scanner' | 'map' | 'flows' | 'smart' | 'etfs' | 'gamma' | 'odds' | 'journal' | 'calendar' | 'status' | 'distress' | 'insiders' | 'credit' | 'mtf' | 'global' | 'news' | 'essay' | 'tesla' | 'altdata' | 'realecon' | 'plumbing' | 'policy' | 'learn' | 'crypto' | 'quant' | 'cmap' | 'weekly' | 'ai' | 'patents' | 'trends' | 'agencies';
 export type GroupId = 'today' | 'charts' | 'scan' | 'flow' | 'alt' | 'sys' | 'journal';
 
 /** 24x24 stroke paths (own drawings, simple shapes) */
@@ -51,6 +51,7 @@ const ICON: Record<Page | 'account', string> = {
   global: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M7 8h4l1 3-3 2v3 M15 5l-1 4 3 2 3-1',
   status: 'M4 5h16v6H4z M4 13h16v6H4z M8 8h.01 M8 16h.01 M12 8h4 M12 16h4',
   account: 'M12 12m-4 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M4 21a8 8 0 0 1 16 0',
+  goat: 'M4 18h16 M4 18 3 8l5 4 4-7 4 7 5-4-1 10 M12 14h.01',
 };
 const Icon = ({ id }: { id: Page | 'account' }): ReactNode => (
   <svg className="nv-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[id]} /></svg>
@@ -63,6 +64,7 @@ const P: Record<Page, { label: string; hint: string; key: string }> = {
   scanner: { label: 'Scanner', hint: 'setups, gappers, RS rank', key: 'S' }, flows: { label: 'Rotation', hint: 'sector and theme rotation', key: 'G' }, etfs: { label: 'ETFs and sectors', hint: 'heatmap and holdings', key: 'U' }, smart: { label: '13F Tracker', hint: '13F, ARK, Congress', key: 'I' },
   gamma: { label: 'Gamma and IV', hint: 'dealer gamma, volatility', key: 'V' }, map: { label: 'World map', hint: 'news hotspots, conflicts, shipping', key: 'M' }, calendar: { label: 'Calendars', hint: 'economy, earnings, IPOs, Fed', key: 'C' },
   journal: { label: 'Journal', hint: 'trades, rules, review', key: '⇧J' },
+  goat: { label: 'GOAT mentality', hint: 'daily routines and streaks, Harada chart, mindset, scripture, focus and urge tools', key: '' },
   policy: { label: 'Macro & Policy', hint: 'earnings scoreboard, tariffs, policy odds by sector', key: '⇧O' },
   crypto: { label: 'BTC / ETH', hint: 'live Bitcoin and Ethereum charts; crypto trades 24/7', key: '' },
   plumbing: { label: 'Shorts & Supply', hint: 'who is shorting, borrow cost, dark-pool share, failed deliveries, unusual options; buybacks, dilution, lockups, index changes, mergers', key: '⇧P' },
@@ -94,7 +96,7 @@ export const NAV_GROUPS: { id: GroupId; label: string; pages: Page[] }[] = [
   { id: 'flow', label: 'Flow and risk', pages: ['global', 'odds', 'policy', 'gamma', 'cmap', 'agencies'] },
   { id: 'alt', label: 'Alt data', pages: ['altdata', 'trends', 'patents', 'quant', 'tesla', 'realecon'] },
   { id: 'sys', label: 'Data & AI', pages: ['status', 'ai'] },
-  { id: 'journal', label: 'Journal', pages: ['journal', 'weekly', 'essay', 'learn'] },
+  { id: 'journal', label: 'Journal', pages: ['journal', 'goat', 'weekly', 'essay', 'learn'] },
 ];
 export const pageGroup = (p: Page): GroupId => NAV_GROUPS.find((g) => g.pages.includes(p))?.id ?? 'today';
 

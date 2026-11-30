@@ -1,4 +1,5 @@
 // Home page widgets. Each gets its saved config (cfg) and a setter, plus the shared desk data.
+import { GoatTodayWidget } from './GoatLayer';
 import { AlertsW } from './AlertsW';
 import { goPage } from '../lib/deskctx';
 import { cssVar } from '../lib/format';
@@ -295,7 +296,12 @@ export function TvHomeW({ d }: P) {
   return <TvWidget feed={d.feed} />;
 }
 
+export function GoatHomeW() {
+  return <GoatTodayWidget />;
+}
+
 export const WIDGETS = {
+  goat: { title: 'GOAT today', make: GoatHomeW },
   tv: { title: 'Live TV', make: TvHomeW },
   stock: { title: 'Stock', make: StockW },
   messages: { title: 'Messages', make: MessagesW },
