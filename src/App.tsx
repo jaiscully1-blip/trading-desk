@@ -82,6 +82,7 @@ import { DEFAULT_THRESHOLDS, liveRow, rankRs, type ScanRow } from '../shared/sca
 import { DEFAULT_PLAYBOOKS, gradeRow, type GradeResult, type Playbook, type SavedFilter } from './lib/playbook';
 import { CommandBar, NewsTicker, OverlayView, type Cmd } from './components/Bits';
 import { SideNav, pageGroup, NAV_GROUPS, type Page } from './components/SideNav';
+import { GoatLayer } from './components/GoatLayer';
 const NAV_PAGE_IDS = new Set<string>(NAV_GROUPS.flatMap((g) => g.pages));
 const HoverCard = lazy(() => import('./components/HoverCard'));
 import StanceLayer from './components/StanceLayer';
@@ -91,6 +92,7 @@ const CalmMode = lazy(() => import('./components/CalmMode'));
 const AiPage = lazy(() => import('./components/AiPage'));
 const PatentsPage = lazy(() => import('./components/PatentsPage'));
 const GlobalTrendsPage = lazy(() => import('./components/GlobalTrendsPage'));
+const GoatPage = lazy(() => import('./components/GoatPage'));
 const OddsPage = lazy(() => import('./components/OddsPage'));
 const AgenciesPage = lazy(() => import('./components/AgenciesPage'));
 const DataStatus = lazy(() => import('./components/DataStatus'));
@@ -485,6 +487,8 @@ export default function App() {
   /* ---------------- journal + account + guardrails ---------------- */
   // rebuilt when trades change and once a minute, so an option that has just expired closes at $0 without a reload
   const nowMin = Math.floor(now / 60_000);
+  // when each trade was opened (first fill), for the GOAT daily trade budget and energy pattern
+  const tradeEntries = useMemo(() => trades.filter((t) => !t.deleted).map((t) => t.fills[0]?.t ?? t.created), [trades]);
   const views = useMemo(() => trades.filter((t) => !t.deleted).map((t) => viewTrade(t, { now: nowMin * 60_000 })), [trades, nowMin]);
   // realized P&L per ET day (closed trades), for the notebook calendar
   const closedDayPnl = useMemo(() => { const m = new Map<string, number>(); for (const v of views) if (v.status === 'closed' && v.closedAt != null) { const d = etDay(v.closedAt); m.set(d, (m.get(d) ?? 0) + v.realized); } return m; }, [views]);
@@ -814,6 +818,7 @@ export default function App() {
     { id: 'reloadall', label: 'Reload all data (skip every cache)', run: () => { import('./lib/health').then((m) => m.reloadAll()); } },
     { id: 'quant', label: 'Quant Lab: relationship finder, correlations with factors, earnings and Amazon review tone', run: () => setPage('quant') },
     { id: 'agencies', label: 'Agencies: BIS, ECB, Bank of England, Fed, FSB, OCC publications, keyword notes, summaries', run: () => setPage('agencies') },
+    { id: 'goat', label: 'GOAT mentality: daily routines, streaks, Harada chart, mindset, scripture, focus timer, urge pause', run: () => setPage('goat') },
     { id: 'trends', label: 'Global trends: apps, songs, games, launches, AI models and startups rising in 15 countries; trends spreading between countries', run: () => setPage('trends') },
     { id: 'patents', label: 'Patents & Tech: company patents, theme radar, watchlist patent trend', run: () => setPage('patents') },
     { id: 'ai', label: 'AI & Models: local Ollama models, other local LLMs, Claude, Kronos and bots', run: () => setPage('ai') },
@@ -1071,6 +1076,8 @@ export default function App() {
     body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><AgenciesPage /></Suspense></div>;
   } else if (page === 'odds') {
     body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><OddsPage mode={dataMode} /></Suspense></div>;
+  } else if (page === 'goat') {
+    body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><GoatPage entries={tradeEntries} price={(s) => qs?.quotes[s]?.last ?? null} /></Suspense></div>;
   } else if (page === 'trends') {
     body = <div className="page"><Suspense fallback={<section className="panel"><div className="ph-body">Loading…</div></section>}><GlobalTrendsPage /></Suspense></div>;
   } else if (page === 'patents') {
@@ -1136,6 +1143,7 @@ export default function App() {
       <CompanyPeek mode={dataMode} quotes={quotes} onChart={toDesk} onCompany={openCompany} />
       {calm && <Suspense fallback={null}><CalmMode onExit={() => setCalm(false)} /></Suspense>}
       {focus && <button className="focus-chip" onClick={toggleFocus} title="Bring the side bars back (Z)">Focus mode · Z to exit</button>}
+      <GoatLayer entries={tradeEntries} />
       <SideNav compact={iconRail} page={page} onPage={setPage} dataState={dataMode.kind} onCmd={() => setCmdOpen(true)} onHelp={() => setOverlay('help')} onAccount={() => setDrawer((d) => !d)} onCalm={() => setCalm(true)} />
       <div className={`app ${layout.tickerOpen ? '' : 'no-ticker'} ${layout.fearOpen !== false ? 'has-fear' : ''}`}>
         <div className="top-wrap">
