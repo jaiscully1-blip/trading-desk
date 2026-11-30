@@ -1,6 +1,6 @@
 // Full journal (trades, stats, violations, import) and the account drawer.
 import type { Recap } from '../lib/recap';
-import { ResearchTab } from './ResearchTab';
+import { ResearchTab, hasResearchDraft } from './ResearchTab';
 import { JournalCalendar } from './JournalCalendar';
 import { IMPORT_EVENT, takePendingFiles } from '../lib/importPick';
 import { storagePrefix } from '../lib/accounts';
@@ -46,7 +46,7 @@ export interface JournalProps {
 
 export function JournalOverlay(p: JournalProps) {
   // the Daily recap's "Import history" link lands here on the Import tab (one-shot hint in the browser store)
-  const [tab, setTab] = useState<Tab>(() => { const t = load<Tab | null>('journalTab', null); if (t) save('journalTab', null); return t && t !== ('crypto' as string) ? t : 'trades'; });
+  const [tab, setTab] = useState<Tab>(() => { const t = load<Tab | null>('journalTab', null); if (t) save('journalTab', null); return t && t !== ('crypto' as string) ? t : hasResearchDraft() ? 'research' : 'trades'; }); // an unfinished research note reopens where it was left
   // "Import broker CSV" while the journal is already open: jump to the Import tab
   useEffect(() => { const go = () => { save('journalTab', null); setTab('import'); }; window.addEventListener(IMPORT_EVENT, go); return () => window.removeEventListener(IMPORT_EVENT, go); }, []);
   const hasDemo = p.views.some((v) => v.t.demo);

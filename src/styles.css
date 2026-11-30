@@ -4007,3 +4007,4 @@ img, a, svg { -webkit-user-drag: none; }
 .gtc-tb { background: var(--line); border-radius: 0 4px 4px 0; }
 .gtr-poll li { grid-template-columns: minmax(70px, 160px) 1fr 48px; }
 .gtc-sub { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.rs-send { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
