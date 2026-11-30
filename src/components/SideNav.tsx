@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { downloadDesk, exportDesk, importDesk, parseDeskFile, type DeskFile } from '../lib/deskfile';
 import { currentAccount, initials, isOwner, leave, makeOwner, verifyDeskPassword } from '../lib/accounts';
+import { activeNav, copyGroups, moveGroup, movePage, renameGroup, resolveNav, type NavGroup, type NavLayout } from '../lib/navlayout';
+import { usePersisted } from '../lib/store';
 
 export type Page = 'morning' | 'home' | 'messages' | 'desk' | 'patterns' | 'company' | 'scanner' | 'map' | 'flows' | 'smart' | 'etfs' | 'gamma' | 'odds' | 'journal' | 'calendar' | 'status' | 'distress' | 'insiders' | 'credit' | 'mtf' | 'global' | 'news' | 'essay' | 'tesla' | 'altdata' | 'realecon' | 'plumbing' | 'policy' | 'learn' | 'crypto' | 'quant' | 'cmap' | 'weekly' | 'ai' | 'patents' | 'trends' | 'agencies';
 export type GroupId = 'today' | 'charts' | 'scan' | 'flow' | 'alt' | 'sys' | 'journal';
@@ -177,7 +179,15 @@ function AccountMenu({ compact }: { compact?: boolean }) {
   );
 }
 
+const defaultLabel = (id: GroupId) => NAV_GROUPS.find((g) => g.id === id)?.label ?? '';
+
 export function SideNav({ compact, page, onPage, onCmd, onHelp, onAccount, onCalm, dataState }: { compact?: boolean; page: Page; onPage: (p: Page) => void; onCmd: () => void; onHelp: () => void; onAccount: () => void; onCalm?: () => void; dataState?: 'live' | 'demo' | 'checking' }) {
+  // the default sidebar never changes; a custom one (reordered pages and sections, renamed sections) can be switched to
+  const [nav, setNav] = usePersisted<NavLayout<Page, GroupId>>('navLayout', { use: 'default', custom: null });
+  const [editing, setEditing] = useState(false);
+  const groups: NavGroup<Page, GroupId>[] = activeNav(nav, NAV_GROUPS);
+  const canEdit = editing && !compact && nav.use === 'custom';
+  const setCustom = (gs: NavGroup<Page, GroupId>[]) => setNav({ use: 'custom', custom: resolveNav(gs, NAV_GROUPS) });
   return (
     <nav className={`nv ${compact ? 'compact' : ''}`} aria-label="Pages">
       <div className="nv-brand"><img className="nv-logo nv-logo-img" src="/logo.jpg" alt="" width="34" height="34" />{!compact && <span className="nv-name">Trade Desk</span>}</div>
@@ -185,11 +195,28 @@ export function SideNav({ compact, page, onPage, onCmd, onHelp, onAccount, onCal
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M11 11m-6 0a6 6 0 1 0 12 0 6 6 0 1 0-12 0 M20 20l-4-4" /></svg>
         {!compact && <><span>Search</span><span className="nv-key">⌘K</span></>}
       </button>
+      {editing && !compact && (
+        <div className="nv-edit-bar">
+          <div className="nv-which" role="group" aria-label="Which sidebar">
+            <button className={`chip sm ${nav.use === 'default' ? 'on' : ''}`} onClick={() => setNav({ ...nav, use: 'default' })}>Default</button>
+            <button className={`chip sm ${nav.use === 'custom' ? 'on' : ''}`} onClick={() => setNav({ use: 'custom', custom: nav.custom ?? copyGroups(NAV_GROUPS) })}>{nav.custom ? 'Custom' : 'Make custom'}</button>
+          </div>
+          <span className="small muted">{nav.use === 'custom' ? 'Arrows move pages and sections. Click a section title to rename it.' : 'The default stays as it is. Make a custom sidebar to reorder.'}</span>
+          <button className="btn sm primary" onClick={() => setEditing(false)}>Done</button>
+        </div>
+      )}
       <div className="nv-scroll">
-        {NAV_GROUPS.map((g) => (
+        {groups.map((g, gi) => (
           <div key={g.id} className={`nv-group g-${g.id}`}>
-            {compact ? <div className="nv-rule" /> : <div className="nv-gh">{g.label}</div>}
-            {g.pages.map((id) => (
+            {compact ? <div className="nv-rule" /> : canEdit
+              ? <div className="nv-gh nv-gh-edit"><input value={g.label} placeholder={defaultLabel(g.id)} onChange={(e) => setCustom(renameGroup(groups, g.id, e.target.value))} aria-label={`Section name (default ${defaultLabel(g.id)})`} /><span className="nv-arrows"><button onClick={() => setCustom(moveGroup(groups, g.id, -1))} disabled={gi === 0} aria-label={`Move section ${defaultLabel(g.id)} up`}>↑</button><button onClick={() => setCustom(moveGroup(groups, g.id, 1))} disabled={gi === groups.length - 1} aria-label={`Move section ${defaultLabel(g.id)} down`}>↓</button></span></div>
+              : <div className="nv-gh">{g.label.trim() || defaultLabel(g.id)}</div>}
+            {g.pages.map((id, pi) => canEdit ? (
+              <div key={id} className="nv-item nv-item-edit">
+                <Icon id={id} /><span className="nv-l">{P[id].label}</span>
+                <span className="nv-arrows"><button onClick={() => setCustom(movePage(groups, g.id, id, -1))} disabled={pi === 0} aria-label={`Move ${P[id].label} up`}>↑</button><button onClick={() => setCustom(movePage(groups, g.id, id, 1))} disabled={pi === g.pages.length - 1} aria-label={`Move ${P[id].label} down`}>↓</button></span>
+              </div>
+            ) : (
               <button key={id} className={`nv-item ${page === id ? 'on' : ''}`} aria-current={page === id ? 'page' : undefined} onClick={() => onPage(id)} title={`${P[id].label}${P[id].key ? ` (${P[id].key})` : ''}: ${P[id].hint}`} aria-label={P[id].label} data-key={P[id].key}>
                 <Icon id={id} />
                 {id === 'status' && dataState && <i className={`nv-dot ${dataState}`} title={dataState === 'live' ? 'Live data connected' : dataState === 'demo' ? 'Demo data: no live keys' : 'Checking the data connection'} />}
@@ -200,6 +227,7 @@ export function SideNav({ compact, page, onPage, onCmd, onHelp, onAccount, onCal
         ))}
       </div>
       <div className="nv-foot">
+        {!compact && !editing && <button className="nv-mini" onClick={() => setEditing(true)} title={`Edit the sidebar: make a custom one (reorder pages and sections, rename sections) or switch back to the default. Showing: ${nav.use === 'custom' ? 'custom' : 'default'}.`} aria-label="Edit sidebar">⇅</button>}
         <AccountMenu compact={compact} />
         <button className="nv-item nv-acct" onClick={onAccount} title="Account (A): balance, risk limits, settings" aria-label="Account" data-key="A"><Icon id="account" />{!compact && <><span className="nv-l">Account</span><span className="nv-key">A</span></>}</button>
         {onCalm && <button className="nv-mini" onClick={onCalm} title="Calm mode: hide everything except the 9:30 and 4:00 price checks" aria-label="Calm mode">☾</button>}

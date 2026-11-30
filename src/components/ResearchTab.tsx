@@ -2,7 +2,7 @@
 // research") land here next to notes you type yourself, grouped by ticker, searchable, and exportable as Markdown.
 import { useEffect, useMemo, useState } from 'react';
 import { load, usePersisted } from '../lib/store';
-import { addResearch, removeResearch, toMarkdown, updateResearch, useResearch, type ResearchNote } from '../lib/research';
+import { addResearch, toMarkdown, updateResearch, useResearch, type ResearchNote } from '../lib/research';
 
 // Unsent work is kept in this browser as you type (per desk account), so leaving the page or closing the tab loses
 // nothing: the note being written, and any note opened for editing. While either is unfinished the Journal opens on
@@ -17,16 +17,14 @@ export const hasResearchDraft = () => draftOpen(load<Draft>(DRAFT, EMPTY)) || Ob
 const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function Note({ n, draft, setDraft }: { n: ResearchNote; draft: string | undefined; setDraft: (v: string | undefined) => void }) {
-  const [ask, setAsk] = useState(false);
   const edit = draft !== undefined, body = draft ?? n.body;
   return (
     <article className="rs-note">
-      <header><b>{n.title}</b><span className="small muted">{when(n.t)}{n.kind ? ` · ${n.kind}` : ''}{n.src ? ` · ${n.src}` : ''}</span></header>
+      <header><b>{n.title}</b><span className="small muted">{when(n.t)}{n.kind && n.kind !== 'My note' ? ` · ${n.kind}` : ''}{n.src ? ` · ${n.src}` : ''}</span></header>
       {edit ? <textarea value={body} onChange={(e) => setDraft(e.target.value)} rows={5} autoFocus /> : <p className="rs-body">{n.body}</p>}
       {n.url && <a className="small" href={n.url} target="_blank" rel="noreferrer noopener">{n.url.replace(/^https?:\/\//, '').slice(0, 70)} ↗</a>}
       <div className="rs-acts">
         {edit ? <><button className="chip sm on" onClick={() => { updateResearch(n.id, { body }); setDraft(undefined); }}>Save</button><button className="chip sm" onClick={() => setDraft(undefined)}>Cancel</button>{body !== n.body && <span className="small muted">Unsaved changes are kept if you leave</span>}</> : <button className="chip sm" onClick={() => setDraft(n.body)}>Edit</button>}
-        {ask ? <><span className="small">Delete this note?</span><button className="chip sm dn" onClick={() => removeResearch(n.id)}>Delete</button><button className="chip sm" onClick={() => setAsk(false)}>Keep</button></> : <button className="chip sm" onClick={() => setAsk(true)}>Delete</button>}
       </div>
     </article>
   );
