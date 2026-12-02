@@ -1,15 +1,15 @@
 [
  {
   "ticker": "SPY",
-  "date": "2026-12-01",
-  "ranAt": "2026-12-01T10:09:27.857702Z",
-  "decision": null,
-  "error": "GoogleRateLimitError: Error calling model 'gemini-3.5-flash-lite' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free T"
+  "date": "2026-12-02",
+  "ranAt": "2026-12-02T17:01:16.706288Z",
+  "decision": "Hold",
+  "error": null
  },
  {
   "ticker": "NVDA",
-  "date": "2026-12-01",
-  "ranAt": "2026-12-01T10:08:16.366082Z",
+  "date": "2026-12-02",
+  "ranAt": "2026-12-02T16:59:34.732495Z",
   "decision": "Overweight",
   "error": null
  }
