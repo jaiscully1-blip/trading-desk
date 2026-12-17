@@ -1,16 +1,16 @@
 [
  {
   "ticker": "SPY",
-  "date": "2026-12-16",
-  "ranAt": "2026-12-16T09:37:38.252290Z",
-  "decision": null,
-  "error": "GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"
+  "date": "2026-12-17",
+  "ranAt": "2026-12-17T01:54:28.192287Z",
+  "decision": "Underweight",
+  "error": null
  },
  {
   "ticker": "NVDA",
-  "date": "2026-12-16",
-  "ranAt": "2026-12-16T09:36:03.271745Z",
-  "decision": "Buy",
+  "date": "2026-12-17",
+  "ranAt": "2026-12-17T01:53:35.470886Z",
+  "decision": "Hold",
   "error": null
  }
 ]
