@@ -1,16 +1,16 @@
 [
  {
   "ticker": "SPY",
-  "date": "2026-12-30",
-  "ranAt": "2026-12-30T02:08:08.715575Z",
+  "date": "2026-12-31",
+  "ranAt": "2026-12-31T01:53:59.930999Z",
   "decision": "Hold",
   "error": null
  },
  {
   "ticker": "NVDA",
-  "date": "2026-12-30",
-  "ranAt": "2026-12-30T02:06:27.755425Z",
-  "decision": "Overweight",
+  "date": "2026-12-31",
+  "ranAt": "2026-12-31T01:52:43.088834Z",
+  "decision": "Buy",
   "error": null
  }
 ]
